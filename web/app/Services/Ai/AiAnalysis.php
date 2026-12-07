@@ -30,9 +30,32 @@ final class AiAnalysis
         public readonly array $frames,
         public readonly array $technical,
         public readonly array $raw,
+        public readonly array $sourceAttribution = [],
+        public readonly array $provenance = [],
+        public readonly array $deepfake = [],
+        public readonly array $aiEditing = [],
+        public readonly string $providerUsed = 'local_ensemble',
     ) {}
 
+    public function estimatedSource(): string
+    {
+        return (string) ($this->sourceAttribution['source'] ?? 'مصدر غير محدد');
+    }
+
+    public function hasC2pa(): bool
+    {
+        return ! empty($this->provenance['c2pa_present']);
+    }
+
+    public function c2paGenerator(): ?string
+    {
+        return isset($this->provenance['claim_generator']) && $this->provenance['claim_generator'] !== ''
+            ? (string) $this->provenance['claim_generator']
+            : null;
+    }
+
     public function authenticityProbability(): float
+
     {
         return round(100 - $this->manipulationProbability, 2);
     }
@@ -100,6 +123,12 @@ final class AiAnalysis
             frames: $frames,
             technical: is_array($data['technical'] ?? null) ? $data['technical'] : [],
             raw: $raw,
+            sourceAttribution: is_array($data['source_attribution'] ?? null) ? $data['source_attribution'] : [],
+            provenance: is_array($data['provenance'] ?? null) ? $data['provenance'] : [],
+            deepfake: is_array($data['deepfake'] ?? null) ? $data['deepfake'] : [],
+            aiEditing: is_array($data['ai_editing'] ?? null) ? $data['ai_editing'] : [],
+            providerUsed: (string) ($data['provider_used'] ?? 'local_ensemble'),
         );
     }
 }
+

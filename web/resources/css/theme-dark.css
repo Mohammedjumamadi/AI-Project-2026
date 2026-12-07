@@ -1,0 +1,232 @@
+/*
+ * AI Media Verifier — الوضع الداكن (أسود)
+ * يُفعَّل بوضع data-theme="dark" على <html> (زر التبديل في الشريط العلوي، والاختيار يُحفظ في المتصفح).
+ * الوضع الفاتح هو الافتراضي ولا يتأثر بهذا الملف. يعيد هذا الملف تعريف رموز الألوان نفسها
+ * (--aimv-* للصفحات الداخلية ولوحة المدير، و--s-* للواجهة العامة ولوحة المستخدم) ثم يعالج
+ * الألوان المكتوبة مباشرة في theme.css.
+ */
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+
+    --aimv-primary: #e8edf5;
+    --aimv-primary-700: #c9d3e0;
+    --aimv-primary-600: #f4f7fb;
+    --aimv-primary-50: #1b212b;
+    --aimv-accent: #62bcd8;
+    --aimv-accent-bright: #22c1dc;
+    --aimv-accent-50: #11242b;
+
+    --aimv-real: #4fd08a;
+    --aimv-real-bg: #0f2318;
+    --aimv-uncertain: #eab04f;
+    --aimv-uncertain-bg: #261d0c;
+    --aimv-fake: #f47c6f;
+    --aimv-fake-bg: #2a1412;
+
+    --aimv-text: #d9dee6;
+    --aimv-muted: #9aa3af;
+    --aimv-border: #2a2e37;
+    --aimv-surface: #101216;
+    --aimv-card: #16181d;
+    --aimv-btn: #2f6db0;
+    --aimv-btn-hover: #3a7cc4;
+    --aimv-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 14px rgba(0, 0, 0, .25);
+
+    --site-navy: #2f6db0;
+
+    --bs-primary-rgb: 232, 237, 245;
+    --bs-link-color: var(--aimv-accent);
+    --bs-link-color-rgb: 98, 188, 216;
+    --bs-link-hover-color: #9ad8ec;
+    --bs-link-hover-color-rgb: 154, 216, 236;
+    --bs-body-color: var(--aimv-text);
+    --bs-body-color-rgb: 217, 222, 230;
+    --bs-body-bg: #0c0d10;
+    --bs-body-bg-rgb: 12, 13, 16;
+    --bs-secondary-color: var(--aimv-muted);
+    --bs-tertiary-bg: #1b1e24;
+    --bs-secondary-bg: #1f232a;
+    --bs-border-color: var(--aimv-border);
+    --bs-emphasis-color: #f4f6f9;
+    --bs-heading-color: var(--aimv-primary);
+}
+html[data-theme="dark"] body { background: #0c0d10; color: var(--aimv-text); }
+
+/* ---------- الصفحات الداخلية ولوحة المدير (--aimv-*) ---------- */
+
+/* الأزرار: الأساسي أزرق بنص أبيض حتى مع تحوّل اللون الأساسي إلى لون نص فاتح */
+[data-theme="dark"] .btn-primary {
+    --bs-btn-color: #fff; --bs-btn-bg: var(--aimv-btn); --bs-btn-border-color: var(--aimv-btn);
+    --bs-btn-hover-color: #fff; --bs-btn-hover-bg: var(--aimv-btn-hover); --bs-btn-hover-border-color: var(--aimv-btn-hover);
+    --bs-btn-active-color: #fff; --bs-btn-active-bg: #285f9a; --bs-btn-active-border-color: #285f9a;
+    --bs-btn-disabled-color: #fff; --bs-btn-disabled-bg: var(--aimv-btn); --bs-btn-disabled-border-color: var(--aimv-btn);
+}
+[data-theme="dark"] .btn-accent {
+    --bs-btn-bg: #0e7f9f; --bs-btn-border-color: #0e7f9f;
+    --bs-btn-hover-bg: #1193b8; --bs-btn-hover-border-color: #1193b8;
+    --bs-btn-active-bg: #0c6f8b; --bs-btn-active-border-color: #0c6f8b;
+}
+[data-theme="dark"] .btn-outline-primary {
+    --bs-btn-color: var(--aimv-primary); --bs-btn-border-color: #3d4350;
+    --bs-btn-hover-color: #fff; --bs-btn-hover-bg: var(--aimv-btn); --bs-btn-hover-border-color: var(--aimv-btn);
+    --bs-btn-active-color: #fff; --bs-btn-active-bg: var(--aimv-btn); --bs-btn-active-border-color: var(--aimv-btn);
+}
+[data-theme="dark"] .btn-light { --bs-btn-bg: #e9edf2; --bs-btn-color: #101216; }
+[data-theme="dark"] .skip-link { background: var(--aimv-btn); }
+
+/* الأسطح البيضاء المكتوبة مباشرة */
+[data-theme="dark"] .aimv-card,
+[data-theme="dark"] .dash-stat-card,
+[data-theme="dark"] .stats-ribbon-card,
+[data-theme="dark"] .feature-card-modern,
+[data-theme="dark"] .step-card-modern,
+[data-theme="dark"] .audience-item-card,
+[data-theme="dark"] .uploader-box-container,
+[data-theme="dark"] .about-section-card,
+[data-theme="dark"] .aimv-accordion-btn,
+[data-theme="dark"] .aimv-accordion .accordion-item,
+[data-theme="dark"] .aimv-accordion .accordion-button,
+[data-theme="dark"] .contact-card,
+[data-theme="dark"] .how-timeline-card,
+[data-theme="dark"] .awareness-article-card,
+[data-theme="dark"] .supported-type-card,
+[data-theme="dark"] .type-tile label,
+[data-theme="dark"] .type-tile-card,
+[data-theme="dark"] .dz-icon-wrap,
+[data-theme="dark"] .lang-switch,
+[data-theme="dark"] .aimv-navbar,
+[data-theme="dark"] .panel-sidebar,
+[data-theme="dark"] .panel-topbar { background: var(--aimv-card); }
+[data-theme="dark"] .panel-sidebar { --bs-offcanvas-bg: var(--aimv-card); --bs-offcanvas-color: var(--aimv-text); }
+[data-theme="dark"] .aimv-navbar .navbar-toggler { border-color: var(--aimv-border); }
+
+/* العناصر التي كانت خلفيتها باللون الأساسي ونصها أبيض */
+[data-theme="dark"] .step-num,
+[data-theme="dark"] .panel-sidebar .side-link.active,
+[data-theme="dark"] .about-trust-icon,
+[data-theme="dark"] .faq-q-num,
+[data-theme="dark"] .how-timeline-marker,
+[data-theme="dark"] .supported-type-icon,
+[data-theme="dark"] .step-num-badge,
+[data-theme="dark"] .lang-switch-opt.is-active { background: var(--aimv-btn); color: #fff; }
+[data-theme="dark"] .contact-info-strip { background: #1b212b; }
+[data-theme="dark"] .brand-mark,
+[data-theme="dark"] .step-badge-num,
+[data-theme="dark"] .dash-new-btn,
+[data-theme="dark"] .contact-submit-btn,
+[data-theme="dark"] .print-gate-icon { background: linear-gradient(135deg, #2f6db0 0%, #0e7f9f 100%); color: #fff; }
+
+/* الخلفيات المتدرجة الفاتحة */
+[data-theme="dark"] .hero { background: linear-gradient(180deg, #14181f, #0c0d10); }
+[data-theme="dark"] .hero-mesh { background: radial-gradient(circle at 50% -10%, rgba(98, 188, 216, .12) 0%, transparent 70%), #0c0d10; }
+[data-theme="dark"] .error-page-shell { background: radial-gradient(circle at 30% 30%, #171b23 0%, #0c0d10 60%); }
+[data-theme="dark"] .uploader-box-header { background: linear-gradient(90deg, #1b212b, var(--aimv-card)); }
+[data-theme="dark"] .about-trust-banner,
+[data-theme="dark"] .awareness-cta-box { background: #171b23; }
+[data-theme="dark"] .feature-icon-box,
+[data-theme="dark"] .error-icon-wrap { background: #1b212b; }
+[data-theme="dark"] .feature-card-modern:hover .feature-icon-box { background: #1f2a33; color: var(--aimv-accent); }
+[data-theme="dark"] .hero-title-highlight { background: none; -webkit-text-fill-color: currentColor; color: var(--aimv-accent); }
+[data-theme="dark"] .hero-trust-item { color: var(--aimv-text); }
+[data-theme="dark"] .page-hero-band { background: linear-gradient(135deg, #171c25 0%, #10141b 100%); border-bottom: 1px solid var(--aimv-border); }
+[data-theme="dark"] .footer-site { background: #08090b; border-top: 1px solid var(--aimv-border); color: #aeb6c2; }
+[data-theme="dark"] .footer-site a { color: #aeb6c2; }
+[data-theme="dark"] .cta-banner-modern { background: linear-gradient(135deg, #16202f 0%, #132a3a 100%); }
+
+[data-theme="dark"] .prob-meter { background: #262b34; }
+[data-theme="dark"] .how-verdict-pct { background: rgba(255, 255, 255, .08); }
+[data-theme="dark"] .verdict-icon-container { background: rgba(255, 255, 255, .06); }
+[data-theme="dark"] .verdict-neutral { background: #1b1e24; }
+[data-theme="dark"] .form-control:focus,
+[data-theme="dark"] .form-select:focus { box-shadow: 0 0 0 .2rem rgba(34, 193, 220, .25); }
+[data-theme="dark"] .table-aimv { --bs-table-color: var(--aimv-text); --bs-table-border-color: var(--aimv-border); }
+[data-theme="dark"] .demo-banner { background: var(--aimv-uncertain-bg); }
+
+/* أصناف Bootstrap المساعدة التي تبقى فاتحة في الوضع الداكن */
+[data-theme="dark"] .bg-light { background-color: #20242c !important; }
+[data-theme="dark"] .bg-white:not([class*="bg-opacity"]) { background-color: var(--aimv-card) !important; }
+[data-theme="dark"] .text-dark { color: var(--aimv-text) !important; }
+[data-theme="dark"] .text-primary { color: var(--aimv-primary) !important; }
+[data-theme="dark"] .badge.bg-primary { background-color: var(--aimv-btn) !important; color: #fff; }
+[data-theme="dark"] .dropdown-menu { --bs-dropdown-bg: var(--aimv-card); --bs-dropdown-border-color: var(--aimv-border); --bs-dropdown-link-color: var(--aimv-text); --bs-dropdown-link-hover-bg: #20242c; --bs-dropdown-link-hover-color: #fff; }
+
+/* ---------- الواجهة العامة ولوحة المستخدم (.site / --s-*) ---------- */
+[data-theme="dark"] .site {
+    --s-bg: #0c0d10;
+    --s-bg-alt: #111318;
+    --s-bg-deep: #08090b;
+    --s-surface: #16181d;
+    --s-surface-2: #1d2027;
+    --s-line: #2b2f38;
+    --s-line-soft: #20232a;
+    --s-text: #eceef2;
+    --s-text-2: #c9ced6;
+    --s-muted: #9aa2ae;
+    --s-faint: #7c8490;
+    --s-accent: #7fb2ea;
+    --s-btn: #2f6db0;
+    --s-btn-hover: #3a7cc4;
+    --s-btn-active: #285f9a;
+    --s-real: #5ec48d;
+    --s-uncertain: #e0a84a;
+    --s-fake: #ee8170;
+    --s-info: #7fa9d6;
+    --s-danger-line: #6b2f26;
+    --s-danger-bg: #2a1512;
+    --s-warn-line: #5c4718;
+    --s-warn-bg: #251d0c;
+    --s-success-line: #24543a;
+    --s-success-bg: #0f2318;
+    --s-ring: 0 0 0 3px rgba(127, 178, 234, .35);
+
+    --bs-link-color-rgb: 127, 178, 234;
+    --bs-link-hover-color-rgb: 170, 205, 242;
+}
+[data-theme="dark"] body:has(> .site) { background: #0c0d10; }
+[data-theme="dark"] .btn-site { --bs-btn-hover-bg: #3a7cc4; --bs-btn-hover-border-color: #3a7cc4; }
+[data-theme="dark"] .btn-site-ghost {
+    --bs-btn-color: #eceef2; --bs-btn-border-color: #3a3f4a;
+    --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #1d2027; --bs-btn-hover-border-color: #555c69;
+    --bs-btn-active-color: #fff; --bs-btn-active-bg: #1d2027; --bs-btn-active-border-color: #555c69;
+}
+[data-theme="dark"] .site .lang-switch { background: transparent; }
+[data-theme="dark"] .site .lang-switch-opt.is-active { background: rgba(127, 178, 234, .16); color: var(--s-accent); }
+[data-theme="dark"] .type-option:hover,
+[data-theme="dark"] .site .form-control:hover { border-color: #4a5160; }
+[data-theme="dark"] .drop-area,
+[data-theme="dark"] .site-panel .dropzone,
+[data-theme="dark"] .site-panel .modern-dropzone { border-color: #3a3f4a; }
+[data-theme="dark"] .site .form-check-input { border-color: #4a5160; }
+[data-theme="dark"] .site-alert.is-error, [data-theme="dark"] .site .alert-danger { color: #f3a99d; }
+[data-theme="dark"] .site-alert.is-warn, [data-theme="dark"] .site .alert-warning { color: #ecc777; }
+[data-theme="dark"] .site-alert.is-info, [data-theme="dark"] .site .alert-info { background: #131c27; border-color: #27405c; }
+[data-theme="dark"] .site .alert-success { color: #8fd9af; }
+[data-theme="dark"] .case-caution { border-color: var(--s-warn-line); }
+[data-theme="dark"] .case-caution strong { color: #ecc777; }
+[data-theme="dark"] .hero-figure { border-color: var(--s-line); }
+[data-theme="dark"] .hero-figure img { filter: brightness(.92); }
+[data-theme="dark"] .site-panel .btn-outline-primary,
+[data-theme="dark"] .site-panel .btn-outline-secondary {
+    --bs-btn-border-color: #3a3f4a; --bs-btn-hover-border-color: #555c69; --bs-btn-active-border-color: #555c69;
+    --bs-btn-hover-color: #fff; --bs-btn-active-color: #fff;
+}
+[data-theme="dark"] .site-panel .btn-primary,
+[data-theme="dark"] .site-panel .btn-accent { --bs-btn-hover-bg: #3a7cc4; --bs-btn-hover-border-color: #3a7cc4; }
+[data-theme="dark"] .site-panel .bg-white:not([class*="bg-opacity"]),
+[data-theme="dark"] .site-panel .bg-light { background-color: var(--s-surface-2) !important; }
+[data-theme="dark"] .site-panel .panel-sidebar { background: var(--s-bg-deep); }
+[data-theme="dark"] .site-panel .panel-topbar { background: var(--s-bg); }
+[data-theme="dark"] .site-panel .aimv-card { background: var(--s-surface); }
+[data-theme="dark"] .site-panel .type-tile label,
+[data-theme="dark"] .site-panel .type-tile-card { background: var(--s-bg); }
+[data-theme="dark"] .site-panel .dz-icon-wrap { background: var(--s-surface-2); }
+[data-theme="dark"] .site-panel .panel-sidebar .side-link.active { background: var(--s-surface-2); color: var(--s-text); }
+[data-theme="dark"] .site-panel .step-num-badge { background: var(--s-surface-2); color: var(--s-accent); }
+[data-theme="dark"] .site .btn-close,
+[data-theme="dark"] .btn-close { filter: invert(1) grayscale(1) brightness(1.8); }
+
+/* الطباعة دائمًا على ورق أبيض */
+@media print {
+    html[data-theme="dark"] { color-scheme: light; }
+}

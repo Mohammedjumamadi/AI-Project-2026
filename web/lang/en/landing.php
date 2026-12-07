@@ -28,7 +28,7 @@ return [
     'hero' => [
         'title' => 'Check images, video and audio',
         'highlight' => 'before you trust or share them',
-        'text' => 'Upload the file, wait a few minutes for the analysis, then read a probabilistic estimate of manipulation or AI generation along with the indicators behind it.',
+        'text' => 'For images, an initial result usually appears within 30 seconds while edit localization continues in the background. Video and audio analysis may take a few minutes.',
         'cta_try' => 'Start verifying',
         'cta_how' => 'How to read the result',
         'cta_new' => 'Start a new verification',

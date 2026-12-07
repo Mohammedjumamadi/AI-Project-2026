@@ -64,7 +64,7 @@
                 <div class="card-head"><h2 id="uact">{{ __('admin.dashboard.activity') }}</h2></div>
                 <ul class="list-group list-group-flush">
                     @forelse ($activities as $log)
-                        <li class="list-group-item d-flex justify-content-between gap-2 small"><span>{{ $log->description }} <span class="ltr-text text-muted">({{ $log->action }})</span></span><span class="text-muted text-nowrap">{{ $log->created_at->diffForHumans() }}</span></li>
+                        <li class="list-group-item d-flex justify-content-between gap-2 small"><span>{{ $log->label() }} <span class="ltr-text text-muted">({{ $log->action }})</span></span><span class="text-muted text-nowrap">{{ $log->created_at->diffForHumans() }}</span></li>
                     @empty
                         <li class="list-group-item text-muted">{{ __('common.no_data') }}</li>
                     @endforelse

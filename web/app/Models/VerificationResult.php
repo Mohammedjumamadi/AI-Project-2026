@@ -76,4 +76,44 @@ class VerificationResult extends Model
 
         return (new ExplanationBuilder)->build($this->loadMissing('indicators'), $type);
     }
+
+    /**
+     * تفاصيل المصدر/النموذج المحتمل لتوليد الصورة.
+     * يُعيد مصفوفة تحتوي على: source (الاسم), confidence (0-1), method (طريقة الاكتشاف).
+     * يُعيد null إن لم تُحلَّل بيانات المصدر أصلًا.
+     */
+    public function sourceAttribution(): ?array
+    {
+        $data = $this->raw_response['source_attribution'] ?? null;
+
+        return is_array($data) ? $data : null;
+    }
+
+    /**
+     * بيانات المنشأ الرقمية C2PA وContent Credentials.
+     * يُعيد null إن لم تُحلَّل البيانات (يختلف عن ['found'=>false]).
+     */
+    public function c2paProvenance(): ?array
+    {
+        $data = $this->raw_response['provenance'] ?? null;
+
+        return is_array($data) ? $data : null;
+    }
+
+    /** بيانات كشف التزييف العميق للوجوه. */
+    public function deepfakeDetails(): ?array
+    {
+        $data = $this->raw_response['deepfake'] ?? null;
+
+        return is_array($data) ? $data : null;
+    }
+
+    /** مزود الكشف المستخدم (hive أو local_ensemble). */
+    public function providerUsed(): ?string
+    {
+        $provider = $this->raw_response['provider_used'] ?? null;
+
+        return $provider ? (string) $provider : null;
+    }
 }
+

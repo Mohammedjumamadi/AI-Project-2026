@@ -33,6 +33,13 @@
             @endif
         </header>
 
+        @if ($verification->is_demo)
+            <div class="site-alert is-warn mb-4" role="status">
+                <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+                <span>{{ __('common.demo_data_help') }}</span>
+            </div>
+        @endif
+
         <div class="site-note mb-4">
             <i class="bi bi-person" aria-hidden="true"></i>
             <span>{{ __('home_upload.guest_result_notice') }} <a href="{{ route('register') }}">{{ __('auth.login.create_account') }}</a></span>
@@ -65,13 +72,17 @@
                     ->values();
                 $frames = $indicators->filter(fn ($i) => $i->frame_path)->unique('frame_path')->values();
                 $timeline = $indicators->filter(fn ($i) => $i->timestamp_start !== null)->sortBy('timestamp_start')->values();
+                $pendingLocalization = collect(data_get($result->raw_response, 'image_audit.models', []))
+                    ->contains(fn ($model) => ($model['key'] ?? null) === 'fused_inpainting_localizer' && ($model['status'] ?? null) === 'pending');
             @endphp
+
+            @include('partials.provider-results', ['result' => $result])
 
             <div class="row g-4">
                 <div class="col-lg-8">
                     {{-- الخلاصة بلغة مفهومة --}}
                     <section class="case-verdict is-{{ $classification->value }}" aria-labelledby="verdict-title">
-                        <p class="case-verdict-label">{{ __('verifications.show.final_classification') }}</p>
+                        <p class="case-verdict-label">{{ __($pendingLocalization ? 'verifications.show.initial_classification' : 'verifications.show.final_classification') }}</p>
                         <h2 id="verdict-title" class="case-verdict-title">
                             <i class="bi {{ $classification->icon() }}" aria-hidden="true"></i> {{ $classification->label() }}
                         </h2>
@@ -89,9 +100,9 @@
                         <h2 id="numbers-title" class="case-block-title">{{ __('landing.case.probabilities') }}</h2>
                         <div class="case-numbers">
                             <div class="case-confidence">
-                                <span class="case-confidence-value ltr-text">{{ number_format($result->confidence_score, 1) }}<small>%</small></span>
-                                <span class="case-confidence-label">{{ __('verifications.show.confidence') }}</span>
-                                <span class="case-confidence-help">{{ __('verifications.show.confidence_help') }}</span>
+                                <span class="case-confidence-value ltr-text">{{ number_format($media->media_type === MediaType::Image ? $result->manipulation_probability : $result->confidence_score, 1) }}<small>%</small></span>
+                                <span class="case-confidence-label">{{ __('verifications.show.'.($media->media_type === MediaType::Image ? 'image_confidence' : 'confidence')) }}</span>
+                                <span class="case-confidence-help">{{ __('verifications.show.'.($media->media_type === \App\Enums\MediaType::Image ? 'image_confidence_help' : 'confidence_help')) }}</span>
                             </div>
                             <div class="case-bars">
                                 @foreach ([['authenticity_probability', 'authenticity', 'real'], ['manipulation_probability', 'manipulation', 'fake']] as [$field, $label, $tone])
@@ -108,6 +119,8 @@
                             </div>
                         </div>
                     </section>
+
+                    @include('partials.image-audit', ['result' => $result, 'media' => $media, 'statusUrl' => route('guest.status', $verification)])
 
                     {{-- المؤشرات التفسيرية --}}
                     <section class="case-block" aria-labelledby="indicators-title">
@@ -134,6 +147,12 @@
                                         </p>
                                         @if ($indicator->explanation())
                                             <p class="indicator-text">{{ $indicator->explanation() }}</p>
+                                        @endif
+                                        @if (! empty($indicator->details['localization_overlay_b64']))
+                                            <figure class="mt-3 mb-0">
+                                                <img class="img-fluid rounded border" loading="lazy" alt="{{ __('indicators.ai_edit_localization.title') }}" src="data:{{ $indicator->details['localization_overlay_mime'] ?? 'image/jpeg' }};base64,{{ $indicator->details['localization_overlay_b64'] }}">
+                                                <figcaption class="small text-muted mt-1">{{ __('indicators.ai_edit_localization.help') }}</figcaption>
+                                            </figure>
                                         @endif
                                     </li>
                                 @endforeach
@@ -216,6 +235,26 @@
                         <dl class="facts">
                             <div><dt>{{ __('verifications.show.model_name') }}</dt><dd class="ltr-text text-break">{{ $result->model_name }}</dd></div>
                             <div><dt>{{ __('verifications.show.model_version') }}</dt><dd class="ltr-text">{{ $result->model_version }}</dd></div>
+                            {{-- مصدر/نموذج التوليد المحتمل --}}
+                            @php $src = $result->sourceAttribution(); @endphp
+                            @if ($src && !empty($src['source']) && $src['source'] !== 'unknown')
+                                <div>
+                                    <dt>{{ __('verifications.show.estimated_source') }}</dt>
+                                    <dd>{{ $src['source'] }}</dd>
+                                </div>
+                            @endif
+                            {{-- بيانات المنشأ الرقمية C2PA --}}
+                            @php $prov = $result->c2paProvenance(); @endphp
+                            @if ($prov && !empty($prov['c2pa_present']))
+                                <div>
+                                    <dt>{{ __('verifications.show.c2pa_provenance') }}</dt>
+                                    <dd>{{ ($prov['claim_generator'] ?? null) ?: __('verifications.show.c2pa_found') }}</dd>
+                                </div>
+                            @endif
+                            {{-- محرك التحليل --}}
+                            @if ($result->providerUsed())
+                                <div><dt>{{ __('verifications.show.provider_name') }}</dt><dd class="ltr-text">{{ $result->providerUsed() }}</dd></div>
+                            @endif
                             @if ($result->processing_time !== null)
                                 <div><dt>{{ __('verifications.show.processing_time') }}</dt><dd>{{ __('verifications.show.seconds', ['value' => number_format($result->processing_time, 1)]) }}</dd></div>
                             @endif

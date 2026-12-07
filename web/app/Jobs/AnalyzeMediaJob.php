@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Enums\MediaType;
 use App\Models\ActivityLog;
 use App\Models\VerificationRequest;
 use App\Notifications\VerificationFailed;
@@ -28,7 +29,7 @@ class AnalyzeMediaJob implements ShouldQueue
 
     public function __construct(public readonly int $verificationRequestId)
     {
-        $this->onQueue('analysis');
+        $this->onQueue(config('aimv.analysis_queue'));
     }
 
     public function backoff(): array
@@ -46,24 +47,41 @@ class AnalyzeMediaJob implements ShouldQueue
 
         $media = $request->mediaFile;
 
+        $request->expireImageAnalysis();
+        if ($request->status->isFinal()) {
+            return;
+        }
+
         if (! $media->existsOnDisk()) {
             $this->markFailed($request, 'file_missing');
 
             return;
         }
 
+        // المرحلة 1: إرسال الملف (20%)
         $request->forceFill([
-            'status' => 'uploading', 'progress' => 20, 'stage' => 'sending',
-            'started_at' => $request->started_at ?? now(), 'attempts' => $request->attempts + 1,
+            'status'     => 'uploading',
+            'progress'   => 20,
+            'stage'      => 'sending',
+            'started_at' => $request->started_at ?? now(),
+            'attempts'   => $request->attempts + 1,
         ])->save();
 
-        $request->forceFill(['status' => 'analyzing', 'progress' => 45, 'stage' => 'analyzing'])->save();
+        // المرحلة 2: قراءة بيانات المنشأ الرقمية (40%)
+        $request->forceFill(['status' => 'analyzing', 'progress' => 40, 'stage' => 'provenance'])->save();
 
         try {
-            $analysis = $ai->analyze($media);
+            // المرحلة 3: التحليل الفعلي بالنموذج (70%)
+            $request->forceFill(['progress' => 70, 'stage' => 'analyzing'])->save();
+
+            $analysis = $media->media_type === MediaType::Image
+                ? $ai->analyze($media, max(0.1, min((float) config('aimv.ai.image_timeout'), $request->imageSecondsRemaining() - 5.0)), includeFused: false)
+                : $ai->analyze($media);
+
         } catch (AiServiceException $e) {
             // أخطاء عابرة (الخدمة متوقفة/مهلة): نترك الطابور يعيد المحاولة، وبعد آخر محاولة يُستدعى failed()
-            if ($e->retryable && $this->attempts() < $this->tries) {
+            // Images use one request within their shared deadline; no automatic resubmission.
+            if ($media->media_type !== MediaType::Image && $e->retryable && $this->attempts() < $this->tries) {
                 // يعود الطلب إلى «في قائمة الانتظار» حتى لا تبقى صفحة التقدم عالقة على «جارٍ التحليل»
                 $request->forceFill(['status' => 'pending', 'progress' => 5, 'stage' => 'queued'])->save();
                 throw $e;
@@ -73,8 +91,20 @@ class AnalyzeMediaJob implements ShouldQueue
             return;
         }
 
+        // المرحلة 4: حفظ النتيجة (90%)
+        $request->refresh();
+        $request->expireImageAnalysis();
+        if ($request->status->isFinal()) {
+            return;
+        }
         $request->forceFill(['progress' => 90, 'stage' => 'saving'])->save();
         $recorder->record($request, $analysis);
+
+        $fusedPending = collect(data_get($analysis->raw, 'image_audit.models', []))
+            ->contains(fn ($model) => ($model['key'] ?? null) === 'fused_inpainting_localizer' && ($model['status'] ?? null) === 'pending');
+        if ($media->media_type === MediaType::Image && $fusedPending) {
+            AnalyzeImageLocalizationJob::dispatch($request->id);
+        }
     }
 
     public function failed(Throwable $exception): void

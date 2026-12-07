@@ -35,6 +35,12 @@
                     <i class="bi bi-printer" aria-hidden="true"></i>
                     <span>{{ __('reports.print.button') }}</span>
                 </a>
+                @if ($isOwner)
+                    <a href="{{ route('verifications.compare', ['a' => $verification->reference_number]) }}" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-layout-split" aria-hidden="true"></i>
+                        <span>{{ __('features.compare.with_other') }}</span>
+                    </a>
+                @endif
                 @can('share', $verification)
                     <a href="#share" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
                         <i class="bi bi-share" aria-hidden="true"></i>
@@ -107,7 +113,11 @@
             $frames = $indicators->filter(fn ($i) => $i->frame_path)->unique('frame_path')->values();
             $timeline = $indicators->filter(fn ($i) => $i->timestamp_start !== null)->sortBy('timestamp_start')->values();
             $explanation = $result->displayExplanation($media->media_type);
+            $pendingLocalization = collect(data_get($result->raw_response, 'image_audit.models', []))
+                ->contains(fn ($model) => ($model['key'] ?? null) === 'fused_inpainting_localizer' && ($model['status'] ?? null) === 'pending');
         @endphp
+
+        @include('partials.provider-results', ['result' => $result])
 
         {{-- Executive Classification Banner --}}
         <section class="verdict-panel {{ $classification->cssClass() }} mb-4 shadow-sm" aria-labelledby="verdict-title">
@@ -116,7 +126,7 @@
                     <i class="bi {{ $classification->icon() }} verdict-icon" aria-hidden="true"></i>
                 </div>
                 <div class="flex-grow-1">
-                    <div class="text-uppercase small fw-bold tracking-wider opacity-75">{{ __('verifications.show.final_classification') }}</div>
+                    <div class="text-uppercase small fw-bold tracking-wider opacity-75">{{ __($pendingLocalization ? 'verifications.show.initial_classification' : 'verifications.show.final_classification') }}</div>
                     <h2 id="verdict-title" class="verdict-title fw-bold my-1">{{ $classification->label() }}</h2>
                     <p class="verdict-text mt-2 mb-0 lead fs-6">{{ $explanation }}</p>
                 </div>
@@ -131,11 +141,11 @@
         <div class="row g-4 mb-4">
             <div class="col-md-4">
                 <div class="aimv-card card-body-pad h-100 p-4 d-flex flex-column justify-content-center text-center">
-                    <div class="text-muted small fw-bold mb-1">{{ __('verifications.show.confidence') }}</div>
+                    <div class="text-muted small fw-bold mb-1">{{ __('verifications.show.'.($media->media_type === MediaType::Image ? 'image_confidence' : 'confidence')) }}</div>
                     <div class="stat-value display-5 fw-extrabold text-primary ltr-text my-2">
-                        {{ number_format($result->confidence_score, 1) }}<span class="fs-4 fw-normal text-muted">%</span>
+                        {{ number_format($media->media_type === MediaType::Image ? $result->manipulation_probability : $result->confidence_score, 1) }}<span class="fs-4 fw-normal text-muted">%</span>
                     </div>
-                    <div class="form-text text-muted small">{{ __('verifications.show.confidence_help') }}</div>
+                    <div class="form-text text-muted small">{{ __('verifications.show.'.($media->media_type === \App\Enums\MediaType::Image ? 'image_confidence_help' : 'confidence_help')) }}</div>
                 </div>
             </div>
             <div class="col-md-8">
@@ -145,6 +155,8 @@
                 </div>
             </div>
         </div>
+
+        @include('partials.image-audit', ['result' => $result, 'media' => $media, 'statusUrl' => route('verifications.status', $verification)])
 
         <div class="row g-4">
             <div class="col-lg-8">
@@ -179,6 +191,12 @@
                             @endif
                             @if ($indicator->description && $indicator->description !== $indicator->explanation())
                                 <div class="p-2.5 bg-surface rounded-2 border small text-muted mt-2">{{ $indicator->description }}</div>
+                            @endif
+                            @if (! empty($indicator->details['localization_overlay_b64']))
+                                <figure class="mt-3 mb-0">
+                                    <img class="img-fluid rounded border" loading="lazy" alt="{{ __('indicators.ai_edit_localization.title') }}" src="data:{{ $indicator->details['localization_overlay_mime'] ?? 'image/jpeg' }};base64,{{ $indicator->details['localization_overlay_b64'] }}">
+                                    <figcaption class="small text-muted mt-1">{{ __('indicators.ai_edit_localization.help') }}</figcaption>
+                                </figure>
                             @endif
                             @if ($indicator->timestamp_start !== null)
                                 <div class="small mt-2 text-muted d-flex align-items-center gap-1.5">
@@ -416,6 +434,41 @@
                     </dl>
                 </section>
 
+                {{-- قراءة البيانات الوصفية: ملاحظات مساندة لا تغيّر نتيجة النموذج --}}
+                @if ($insights['facts'] || $insights['notes'])
+                    <section class="aimv-card mb-4" aria-labelledby="metadata-title">
+                        <div class="card-head py-3 px-4 bg-surface border-bottom">
+                            <h2 id="metadata-title" class="h6 mb-0 text-primary d-flex align-items-center gap-2">
+                                <i class="bi bi-card-list text-accent" aria-hidden="true"></i>
+                                <span>{{ __('features.metadata.title') }}</span>
+                            </h2>
+                        </div>
+                        <div class="card-body-pad p-4 small">
+                            @if ($insights['facts'])
+                                <dl class="specs-definition-list mb-3">
+                                    @foreach ($insights['facts'] as $fact)
+                                        <div class="spec-row">
+                                            <dt class="text-muted">{{ __('features.metadata.facts.'.$fact['key']) }}</dt>
+                                            <dd class="ltr-text text-break mb-0">{{ $fact['value'] }}</dd>
+                                        </div>
+                                    @endforeach
+                                </dl>
+                            @endif
+                            @if ($insights['notes'])
+                                <ul class="meta-notes mb-3">
+                                    @foreach ($insights['notes'] as $note)
+                                        <li class="meta-note is-{{ $note['tone'] }}">
+                                            <i class="bi {{ ['warn' => 'bi-exclamation-triangle-fill', 'ok' => 'bi-check-circle-fill'][$note['tone']] ?? 'bi-info-circle-fill' }}" aria-hidden="true"></i>
+                                            <span>{{ __('features.metadata.notes.'.$note['key'], $note['params']) }}</span>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            @endif
+                            <p class="text-muted mb-0">{{ __('features.metadata.disclaimer') }}</p>
+                        </div>
+                    </section>
+                @endif
+
                 {{-- AI Model Specs --}}
                 <section class="aimv-card mb-4" aria-labelledby="model-title">
                     <div class="card-head py-3 px-4 bg-surface border-bottom">
@@ -437,6 +490,41 @@
                             <div class="spec-row">
                                 <dt class="text-muted">{{ __('verifications.show.model_source') }}</dt>
                                 <dd class="text-break mb-0"><a href="{{ $result->modelVersion->source_url }}" class="ltr-text text-accent" target="_blank" rel="noopener noreferrer">{{ $result->modelVersion->source_url }}</a></dd>
+                            </div>
+                        @endif
+                        {{-- مصدر/نموذج التوليد المحتمل --}}
+                        @php $src = $result->sourceAttribution(); @endphp
+                        @if ($src && !empty($src['source']) && $src['source'] !== 'unknown')
+                            <div class="spec-row">
+                                <dt class="text-muted">{{ __('verifications.show.estimated_source') }}</dt>
+                                <dd class="mb-0 fw-semibold">
+                                    {{ $src['source'] }}
+                                    @if (!empty($src['method']))
+                                        <span class="badge bg-secondary-subtle text-secondary border ms-1">{{ $src['method'] }}</span>
+                                    @endif
+                                </dd>
+                            </div>
+                        @endif
+                        {{-- بيانات المنشأ الرقمية C2PA --}}
+                        @php $prov = $result->c2paProvenance(); @endphp
+                        @if ($prov && !empty($prov['c2pa_present']))
+                            <div class="spec-row">
+                                <dt class="text-muted">{{ __('verifications.show.c2pa_provenance') }}</dt>
+                                <dd class="mb-0">
+                                    {{ ($prov['claim_generator'] ?? null) ?: __('verifications.show.c2pa_found') }}
+                                </dd>
+                            </div>
+                        @elseif ($prov !== null)
+                            <div class="spec-row">
+                                <dt class="text-muted">{{ __('verifications.show.c2pa_provenance') }}</dt>
+                                <dd class="mb-0 text-muted">{{ __('verifications.show.c2pa_none') }}</dd>
+                            </div>
+                        @endif
+                        {{-- محرك التحليل --}}
+                        @if ($result->providerUsed())
+                            <div class="spec-row">
+                                <dt class="text-muted">{{ __('verifications.show.provider_name') }}</dt>
+                                <dd class="ltr-text mb-0">{{ $result->providerUsed() }}</dd>
                             </div>
                         @endif
                         <div class="spec-row">

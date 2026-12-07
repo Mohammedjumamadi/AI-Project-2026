@@ -31,6 +31,16 @@ class ExplanationBuilder
             $intro .= ' '.__('explanation.indicators', ['list' => $titles], $locale);
         }
 
+        $sourceData = $result->sourceAttribution();
+        $sourceName = is_array($sourceData) ? ($sourceData['source'] ?? null) : (is_string($sourceData) ? $sourceData : null);
+        if ($sourceName && $sourceName !== 'مصدر غير محدد' && $sourceName !== 'unknown' && $result->manipulation_probability >= 50) {
+            $sourceMsg = ($locale === 'ar' || app()->getLocale() === 'ar')
+                ? "تشير أدلة المنشأ والتحليل الرقمي إلى احتمال التوليد بواسطة {$sourceName}."
+                : "Digital provenance and analysis point to {$sourceName} as the generator.";
+            $intro .= ' '.$sourceMsg;
+        }
+
         return $intro.' '.__('explanation.limits', [], $locale);
+
     }
 }

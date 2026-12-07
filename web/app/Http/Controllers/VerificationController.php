@@ -9,8 +9,9 @@ use App\Http\Requests\StoreVerificationRequest;
 use App\Models\ActivityLog;
 use App\Models\DetectedIndicator;
 use App\Models\VerificationRequest;
-use App\Services\Ai\AiClient;
 use App\Services\Media\FileValidator;
+use App\Services\Media\ImageWebSearch;
+use App\Services\Media\MetadataInsights;
 use App\Services\Verification\AnalysisDispatcher;
 use App\Services\Verification\VerificationCleaner;
 use App\Services\Verification\VerificationIngestor;
@@ -23,7 +24,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class VerificationController extends Controller
 {
-    public function create(FileValidator $validator, AiClient $ai): View
+    public function create(FileValidator $validator): View
     {
         $types = [];
         foreach (MediaType::cases() as $type) {
@@ -35,7 +36,6 @@ class VerificationController extends Controller
             'maxBytes' => $validator->maxBytes(),
             'maxLabel' => $validator->formatBytes($validator->maxBytes()),
             'serverLimited' => $validator->maxBytes() < $validator->configuredMaxBytes(),
-            'aiOnline' => $ai->health()['online'],
         ]);
     }
 
@@ -111,32 +111,94 @@ class VerificationController extends Controller
     {
         $this->authorize('view', $verification);
 
+        // ─── كشف توقف مشغّل الطابور ────────────────────────────────────────────
+        $verification->expireImageAnalysis();
+        // إذا بقي الطلب عالقًا في «pending» لأكثر من 35 ثانية دون أن يتقدم،
+        // فمعنى ذلك أن queue:work ليس يعمل. نُنهي الطلب فورًا برسالة واضحة
+        // بدلًا من أن تبقى واجهة المستخدم عالقة إلى ما لا نهاية.
+        if (
+            $verification->status->value === 'pending'
+            && (int) $verification->progress <= 5
+            && $verification->created_at->diffInSeconds(now()) > 35
+        ) {
+            $verification->forceFill([
+                'status'       => 'failed',
+                'progress'     => 0,
+                'stage'        => null,
+                'error_message'=> 'queue_offline',
+                'completed_at' => now(),
+            ])->save();
+        }
+        // ─────────────────────────────────────────────────────────────────────────
+
+        $verification->refresh();
         $final = $verification->status->isFinal();
+        $auditPending = collect(data_get($verification->result?->raw_response ?? [], 'image_audit.models', []))
+            ->contains(fn ($model) => ($model['key'] ?? '') === 'fused_inpainting_localizer' && ($model['status'] ?? '') === 'pending');
 
         return response()->json([
-            'status' => $verification->status->value,
+            'status'       => $verification->status->value,
             'status_label' => $verification->status->label(),
-            'progress' => (int) $verification->progress,
-            'stage' => $verification->stage,
-            'stage_label' => $verification->stage ? __('verifications.stages.'.$verification->stage) : null,
-            'final' => $final,
-            'failed' => $verification->status === RequestStatus::Failed,
-            'error' => $verification->status === RequestStatus::Failed ? __('ai_errors.'.($verification->error_message ?: 'unexpected')) : null,
-            'url' => $final ? route('verifications.show', $verification) : null,
+            'progress'     => (int) $verification->progress,
+            'stage'        => $verification->stage,
+            'stage_label'  => $verification->stage ? __('verifications.stages.'.$verification->stage) : null,
+            'final'        => $final,
+            'failed'       => $verification->status === RequestStatus::Failed,
+            'audit_pending' => $auditPending,
+            'error'        => $verification->status === RequestStatus::Failed ? __('ai_errors.'.($verification->error_message ?: 'unexpected')) : null,
+            'url'          => $final ? route('verifications.show', $verification) : null,
         ])->header('Cache-Control', 'no-store');
     }
 
-    public function show(VerificationRequest $verification): View
+    public function show(VerificationRequest $verification, MetadataInsights $insights): View
     {
         $this->authorize('view', $verification);
 
         $verification->load(['mediaFile', 'result.indicators', 'result.modelVersion', 'reusedFrom', 'user']);
 
+        $result = \App\Services\Ai\ImageReferenceMatch::forDisplay($verification->mediaFile, $verification->result);
+
         return view('verifications.show', [
             'verification' => $verification,
-            'result' => $verification->result,
+            'result' => $result,
             'media' => $verification->mediaFile,
             'shared' => $verification->sharedReports()->whereNull('revoked_at')->latest()->first(),
+            'insights' => $insights->for($verification->mediaFile, $verification->result),
+        ]);
+    }
+
+    /**
+     * مقارنة نتيجتين من سجل المستخدم جنبًا إلى جنب (مثل الأصل والنسخة المشكوك فيها).
+     * تُعرض القيم المخزّنة فقط؛ لا يُعاد التحليل ولا تُحسب أي نسبة جديدة.
+     */
+    public function compare(Request $request): View
+    {
+        $options = VerificationRequest::query()
+            ->ownedBy($request->user())
+            ->withStatus(RequestStatus::Completed, RequestStatus::NeedsReview)
+            ->whereHas('result')
+            ->with('mediaFile')
+            ->latest()
+            ->limit(100)
+            ->get();
+
+        $pick = fn (string $key) => ($reference = (string) $request->query($key)) !== ''
+            ? VerificationRequest::query()
+                ->ownedBy($request->user())
+                ->withStatus(RequestStatus::Completed, RequestStatus::NeedsReview)
+                ->where('reference_number', $reference)
+                ->with(['mediaFile', 'result.indicators'])
+                ->first()
+            : null;
+
+        $a = $pick('a');
+        $b = $pick('b');
+
+        return view('verifications.compare', [
+            'options' => $options,
+            'a' => $a,
+            'b' => $b,
+            'ready' => $a?->result && $b?->result && $a->isNot($b),
         ]);
     }
 
@@ -150,6 +212,7 @@ class VerificationController extends Controller
 
         $verification->forceFill([
             'status' => 'pending', 'progress' => 5, 'stage' => 'queued', 'error_message' => null, 'completed_at' => null,
+            'started_at' => now(),
         ])->save();
 
         $dispatcher->dispatch($verification->id);
@@ -175,6 +238,19 @@ class VerificationController extends Controller
     }
 
     /** يقدّم الملف الأصلي عبر مسار محمي، ولا يُكشف مساره الداخلي أبدًا. */
+    public function webSearch(Request $request, VerificationRequest $verification, ImageWebSearch $search): RedirectResponse
+    {
+        $this->authorize('viewMedia', $verification);
+        abort_unless($verification->status->hasResult(), 404);
+
+        abort_unless($verification->mediaFile->media_type === MediaType::Image, 404);
+        $query = $request->validate(['archive_query' => ['sometimes', 'required', 'string', 'min:2', 'max:160']])['archive_query'] ?? null;
+        $result = $query === null ? $search->search($verification->mediaFile) : $search->searchArchive($query);
+        $request->session()->put('image_web_search', ['id' => $verification->id, 'result' => $result]);
+
+        return redirect()->route('verifications.show', $verification);
+    }
+
     public function media(VerificationRequest $verification): BinaryFileResponse
     {
         $this->authorize('viewMedia', $verification);

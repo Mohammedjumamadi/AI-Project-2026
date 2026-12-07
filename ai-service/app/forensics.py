@@ -116,3 +116,135 @@ def skin_smoothness(rgb: np.ndarray, box: Box) -> float | None:
     # توحيد الحجم يجعل القياس مستقلًا عن دقة الصورة
     patch = cv2.resize(patch, (96, 96), interpolation=cv2.INTER_AREA)
     return float(cv2.Laplacian(patch, cv2.CV_64F).var())
+
+
+def frequency_spectrum_analysis(img: Image.Image) -> dict[str, Any]:
+    """تحليل طيف الترددات عبر تحويل فورييه ثنائي الأبعاد (2D FFT).
+
+    الصور الفوتوغرافية الطبيعية تتبع توزيع 1/f^α مع تدرج متوازن، بينما تتميز
+    الصور المُولّدة بنماذج الانتشار (Diffusion) والشبكات التوليدية بأنماط ترددية وشبكات اصطناعية شاذة.
+    """
+    gray = np.asarray(img.convert("L"), dtype=np.float32)
+    h, w = gray.shape
+    if h < 64 or w < 64:
+        return {"score": 0.0, "hf_ratio": 0.0, "spectral_anomaly": False}
+
+    # توحيد الحجم إلى 512x512 لتثبيت المعايرة
+    resized = cv2.resize(gray, (512, 512), interpolation=cv2.INTER_AREA)
+    f = np.fft.fft2(resized)
+    fshift = np.fft.fftshift(f)
+    magnitude_spectrum = np.log1p(np.abs(fshift))
+
+    center_y, center_x = 256, 256
+    y, x = np.ogrid[:512, :512]
+    dist_from_center = np.sqrt((x - center_x) ** 2 + (y - center_y) ** 2)
+
+    # نطاقات الترددات المنخفضة والمتوسطة والعالية
+    low_mask = dist_from_center < 40
+    high_mask = (dist_from_center > 140) & (dist_from_center < 250)
+
+    low_energy = float(magnitude_spectrum[low_mask].mean()) if low_mask.any() else 1.0
+    high_energy = float(magnitude_spectrum[high_mask].mean()) if high_mask.any() else 0.0
+
+    hf_ratio = float(high_energy / max(1e-4, low_energy))
+    # تفاوت الطاقة الترددية في النطاق العالي
+    hf_std = float(magnitude_spectrum[high_mask].std()) if high_mask.any() else 0.0
+
+    # مؤشر الشذوذ الترددي (0..100)
+    score = float(np.clip((hf_ratio - 0.35) / 0.45 * 100, 0, 100))
+    return {
+        "score": round(score, 2),
+        "hf_ratio": round(hf_ratio, 4),
+        "hf_std": round(hf_std, 4),
+        "spectral_anomaly": score > 60.0,
+    }
+
+
+# --- ????? ???????? ??????? ?????? ????? ????? ???????? ---
+KNOWN_AI_WATERMARKS = {
+    'raphael.app': 'Raphael AI', 'midjourney.com': 'Midjourney', 'ideogram.ai': 'Ideogram',
+    'udio.com': 'Udio', 'playground.ai': 'Playground AI', 'leonardo.ai': 'Leonardo AI',
+    'tensor.art': 'Tensor Art', 'gencraft.com': 'Gencraft', 'nightcafe': 'NightCafe',
+    'artbreeder': 'Artbreeder', 'canva ai': 'Canva AI', 'adobe firefly': 'Adobe Firefly',
+    'dall-e': 'DALL-E', 'dalle': 'DALL-E', 'gpt-4o': 'GPT Image', 'openai': 'OpenAI',
+    'stability.ai': 'Stable Diffusion', 'stable diffusion': 'Stable Diffusion',
+    'dreamstudio': 'DreamStudio', 'flux.1': 'FLUX', 'flux lora': 'FLUX',
+    'google imagen': 'Google Imagen', 'deepai': 'DeepAI', 'fotor': 'Fotor AI',
+    'getimg.ai': 'GetImg AI', 'starryai': 'StarryAI', 'wombo': 'Wombo Dream',
+    'clipdrop': 'ClipDrop', 'seaart.ai': 'SeaArt AI', 'invoke ai': 'InvokeAI',
+    'comfyui': 'ComfyUI', 'automatic1111': 'Automatic1111', 'novelai': 'NovelAI',
+}
+
+AI_XMP_TOOLS = (
+    'stable diffusion', 'midjourney', 'dall-e', 'dalle', 'firefly', 'comfyui',
+    'automatic1111', 'novelai', 'leonardo', 'sdxl', 'invokeai', 'flux', 'ideogram',
+    'raphael', 'playground', 'nightcafe', 'canva ai', 'imagen', 'gpt-4o', 'openai',
+    'seaart', 'dreamstudio', 'stability.ai', 'getimg', 'wombo', 'clipdrop',
+)
+
+
+def detect_ai_watermark(img, raw_bytes=None):
+    """???? ?? ?????? ????? ???? ?????? ?????? ????????? ?? ?????? ??????."""
+    info = img.info or {}
+    combined_meta = ' '.join(
+        (v.decode('utf-8', errors='ignore') if isinstance(v, bytes) else str(v))[:500]
+        for v in info.values() if isinstance(v, (str, bytes))
+    ).lower()
+    for pattern, tool_name in KNOWN_AI_WATERMARKS.items():
+        if pattern in combined_meta:
+            return {'found': True, 'tool': tool_name, 'confidence': 0.97, 'method': 'metadata_watermark'}
+    if raw_bytes:
+        raw_text = raw_bytes[:16384].lower() if isinstance(raw_bytes, bytes) else b''
+        # A tool name can occur in arbitrary compressed image payload. Only
+        # accept raw-byte matches when they are attached to a provenance or
+        # software metadata field.
+        for field in (b'claim_generator_info', b'claim_generator', b'xmp:creator', b'xmp:producer', b'software'):
+            offset = 0
+            while True:
+                field_offset = raw_text.find(field, offset)
+                if field_offset < 0:
+                    break
+                metadata_value = raw_text[field_offset : field_offset + 512]
+                for pattern, tool_name in KNOWN_AI_WATERMARKS.items():
+                    if pattern.encode('utf-8', errors='ignore') in metadata_value:
+                        return {'found': True, 'tool': tool_name, 'confidence': 0.95, 'method': 'raw_bytes_watermark'}
+                offset = field_offset + len(field)
+    return {'found': False, 'tool': None, 'confidence': 0.0, 'method': 'none'}
+
+
+def detect_metadata_ai_signals(img):
+    info = img.info or {}
+    exif_data = {}
+    try:
+        for tag_id, value in img.getexif().items():
+            name = ExifTags.TAGS.get(tag_id, str(tag_id))
+            if isinstance(value, (str, int, float)):
+                exif_data[name] = str(value)
+    except Exception:
+        pass
+    search_fields = {
+        'Software': str(exif_data.get('Software', '')),
+        'Artist': str(exif_data.get('Artist', '')),
+        'ImageDescription': str(exif_data.get('ImageDescription', '')),
+        'Comment': str(info.get('Comment', '')),
+        'Parameters': str(info.get('parameters', '')),
+        'Description': str(info.get('description', '')),
+        'Prompt': str(info.get('prompt', '')),
+        'Workflow': str(info.get('workflow', ''))[:500],
+    }
+    for field_name, field_value in search_fields.items():
+        val_lower = field_value.lower()
+        for pattern in AI_XMP_TOOLS:
+            if pattern in val_lower:
+                tool_name = KNOWN_AI_WATERMARKS.get(pattern, pattern.title())
+                return {'found': True, 'tool': tool_name, 'field': field_name, 'raw_value': field_value[:200], 'confidence': 0.92}
+    return {'found': False, 'tool': None, 'field': None, 'confidence': 0.0}
+
+
+def detect_visual_watermark(image_rgb: np.ndarray) -> dict[str, Any]:
+    """Do not infer a generator from generic high-contrast text in a corner.
+
+    The former edge/glyph heuristic mislabeled captions and unrelated watermarks
+    as Raphael AI. Keep visual attribution disabled until validated OCR exists.
+    """
+    return {'found': False, 'tool': None, 'confidence': 0.0, 'method': 'unsupported_visual_watermark'}

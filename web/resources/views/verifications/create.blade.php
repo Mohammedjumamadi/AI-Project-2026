@@ -8,7 +8,12 @@
         'types' => $types,
         'maxBytes' => $maxBytes,
         'maxLabel' => $maxLabel,
+        // الفحص الجماعي: حتى 10 ملفات تُرفع واحدًا تلو الآخر، وكل ملف طلب تحقق مستقل
+        'batchMax' => 10,
         'messages' => [
+            'consent' => __('upload.errors.consent'),
+            'batchTooMany' => __('features.batch.too_many', ['max' => ':max']),
+            'batchUnsupported' => __('features.batch.unsupported'),
             'extension' => __('upload.errors.extension', ['types' => ':types']),
             'tooLarge' => __('upload.errors.too_large', ['max' => ':max']),
             'required' => __('upload.errors.required'),
@@ -120,13 +125,6 @@
         @endif
     </div>
 
-    @unless ($aiOnline)
-        <div class="alert alert-warning d-flex align-items-center gap-3 mb-4 rounded-3 shadow-sm" role="status">
-            <i class="bi bi-exclamation-triangle-fill fs-4 text-warning" aria-hidden="true"></i>
-            <div>{{ __('verifications.create.ai_offline') }}</div>
-        </div>
-    @endunless
-
     <div class="row g-4">
         <div class="col-lg-8">
             <form method="POST" action="{{ route('verifications.store') }}" enctype="multipart/form-data" class="aimv-card verification-form-card"
@@ -179,8 +177,50 @@
                             <span class="badge bg-light text-primary border ltr-text mx-1" x-text="extensions.join(', ').toUpperCase()"></span>
                             · {{ __('verifications.create.max_size', ['size' => $maxLabel]) }}
                         </div>
+                        <div class="text-muted small mt-2">
+                            <i class="bi bi-collection me-1" aria-hidden="true"></i>{{ __('features.batch.hint', ['max' => 10]) }}
+                        </div>
                     </label>
-                    <input class="visually-hidden" type="file" name="file" id="file" x-ref="file" :accept="accept" @change="pick($event)" required>
+                    {{-- بلا accept: النوع يُكتشف تلقائيًا من الامتداد، والخادم يعيد الفحص دائمًا --}}
+                    <input class="visually-hidden" type="file" name="file" id="file" x-ref="file" multiple accept="{{ collect($types)->flatten()->map(fn ($e) => '.'.$e)->implode(',') }}" @change="pick($event)" required>
+
+                    {{-- الفحص الجماعي: قائمة الملفات وحالة كل ملف --}}
+                    <div x-show="queue.length" x-cloak>
+                        <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap mt-3">
+                            <strong>{{ __('features.batch.title') }} <span class="ltr-text" x-text="'(' + queue.length + ')'"></span></strong>
+                            <button type="button" class="btn btn-sm btn-outline-danger" @click="clearFile()" :disabled="batchRunning">
+                                <i class="bi bi-x-circle me-1" aria-hidden="true"></i>{{ __('features.batch.clear') }}
+                            </button>
+                        </div>
+                        <ul class="batch-list" aria-live="polite">
+                            <template x-for="item in queue" :key="item.id">
+                                <li class="batch-item" :class="{ 'is-done': item.state === 'done', 'is-error': item.state === 'error' }">
+                                    <div class="batch-item-main">
+                                        <div class="batch-item-name" x-text="item.name"></div>
+                                        <div class="batch-item-meta">
+                                            <span class="ltr-text" x-text="item.size"></span>
+                                            <span x-show="item.message" x-text="' · ' + item.message"></span>
+                                        </div>
+                                    </div>
+                                    <span class="batch-item-state" x-show="item.state === 'waiting'">{{ __('features.batch.state.waiting') }}</span>
+                                    <span class="batch-item-state" x-show="item.state === 'uploading'"><span class="ltr-text" x-text="item.percent + '%'"></span> {{ __('features.batch.state.uploading') }}</span>
+                                    <span class="batch-item-state" x-show="item.state === 'error'">{{ __('features.batch.state.error') }}</span>
+                                    <a class="btn btn-sm btn-outline-primary" x-show="item.state === 'done'" :href="item.url" target="_blank" rel="noopener">
+                                        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>{{ __('features.batch.open') }}
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" x-show="item.state !== 'uploading' && item.state !== 'done' && !batchRunning"
+                                            @click="removeFromQueue(item.id)" aria-label="{{ __('verifications.create.remove_file') }}">
+                                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                    </button>
+                                    <div class="batch-item-bar" x-show="item.state === 'uploading'"><span :style="'width:' + item.percent + '%'"></span></div>
+                                </li>
+                            </template>
+                        </ul>
+                        <div x-show="batchDone" class="notice-box mt-3 d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                            <span>{{ __('features.batch.all_done') }}</span>
+                            <a href="{{ route('verifications.index') }}" class="btn btn-sm btn-primary">{{ __('nav.history') }}</a>
+                        </div>
+                    </div>
 
                     {{-- Selected file pill: x-show على غلاف منفصل لأن d-flex (!important) يمنع الإخفاء --}}
                     <div x-show="file" x-cloak>
@@ -228,7 +268,8 @@
                         @error('consent')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                     </div>
                     <div class="form-check mb-4">
-                        <input class="form-check-input" type="checkbox" name="reanalyze" id="reanalyze" value="1" @checked(old('reanalyze'))>
+                        <input type="hidden" name="reanalyze" value="0">
+                        <input class="form-check-input" type="checkbox" name="reanalyze" id="reanalyze" value="1" @checked(old('reanalyze', true))>
                         <label class="form-check-label" for="reanalyze">{{ __('verifications.create.reanalyze') }}</label>
                         <div class="form-text text-muted small">{{ __('verifications.create.reanalyze_help') }}</div>
                     </div>
@@ -247,10 +288,11 @@
                         </div>
                     </div>
 
-                    <button type="submit" class="btn btn-accent btn-lg px-4 py-2" :disabled="uploading">
-                        <span class="spinner-border spinner-border-sm me-2" x-show="uploading" x-cloak aria-hidden="true"></span>
-                        <i class="bi bi-shield-check me-2" x-show="!uploading" aria-hidden="true"></i>
-                        {{ __('verifications.create.submit') }}
+                    <button type="submit" class="btn btn-accent btn-lg px-4 py-2" :disabled="uploading || batchRunning || (queue.length > 0 && queueReady === 0)">
+                        <span class="spinner-border spinner-border-sm me-2" x-show="uploading || batchRunning" x-cloak aria-hidden="true"></span>
+                        <i class="bi bi-shield-check me-2" x-show="!uploading && !batchRunning" aria-hidden="true"></i>
+                        <span x-show="!queue.length">{{ __('verifications.create.submit') }}</span>
+                        <span x-show="queue.length" x-cloak>{{ __('features.batch.start') }} <span class="ltr-text" x-text="'(' + queueReady + ')'"></span></span>
                     </button>
                 </div>
             </form>

@@ -7,3 +7,5 @@
 @import '@fontsource/cairo/latin-500.css';
 @import '@fontsource/cairo/latin-700.css';
 @import './theme.css';
+@import './theme-dark.css';
+@import './addons.css';

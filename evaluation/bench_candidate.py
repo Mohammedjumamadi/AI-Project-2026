@@ -25,11 +25,24 @@ def load_manifest(key: str, limit: int | None):
     """يحمّل العينات؛ عند تحديد limit يأخذ نصفها من كل فئة (manifest.json مرتب: كل الحقيقي ثم كل المزيف)."""
     manifest = json.loads((DATA_DIR / key / "manifest.json").read_text(encoding="utf-8"))
     items = manifest["items"]
+    for item in items:
+        item["path"] = str(resolve_sample_path(item["path"]))
     if limit and limit < len(items):
         reals = [i for i in items if i["label"] == 0][: limit // 2]
         fakes = [i for i in items if i["label"] == 1][: limit - len(reals)]
         items = reals + fakes
     return items, manifest["media_type"]
+
+
+def resolve_sample_path(path: str) -> Path:
+    # Backups can keep paths from the original checkout.
+    normalized = path.replace("\\", "/")
+    marker = "/evaluation/data/"
+    relative = normalized.split(marker, 1)[1] if marker in normalized else path
+    candidate = (DATA_DIR / relative).resolve()
+    if not candidate.is_relative_to(DATA_DIR.resolve()) or not candidate.is_file():
+        raise FileNotFoundError(f"Evaluation sample missing from this checkout: {candidate}")
+    return candidate
 
 
 def load_candidate_image(hf_id: str, fake_labels: set[str]):

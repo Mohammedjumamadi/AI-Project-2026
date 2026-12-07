@@ -146,12 +146,12 @@
             <div class="d-flex align-items-center gap-3 flex-wrap">
                 <i class="bi bi-shield-exclamation display-6 text-accent" aria-hidden="true"></i>
                 <div>
-                    <div class="fw-semibold">هل تشك في محتوى ما؟</div>
-                    <div class="small text-muted">ارفع الملف وتحقق منه بالذكاء الاصطناعي الآن</div>
+                    <div class="fw-semibold">{{ __('pages.awareness.cta_title') }}</div>
+                    <div class="small text-muted">{{ __('pages.awareness.cta_text') }}</div>
                 </div>
                 <a href="{{ auth()->check() ? route('verifications.create') : route('register') }}" class="btn btn-primary ms-auto">
                     <i class="bi bi-search me-1" aria-hidden="true"></i>
-                    ابدأ التحقق
+                    {{ __('pages.awareness.cta_button') }}
                 </a>
             </div>
         </div>
@@ -170,7 +170,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const readMinutes = Math.max(1, Math.ceil(words / 150));
         const numBadge = card.querySelector('.awareness-article-num');
         if (numBadge) {
-            numBadge.title = `وقت القراءة التقديري: ${readMinutes} دقيقة`;
+            numBadge.title = @js(__('pages.awareness.read_time', ['minutes' => ':minutes'])).replace(':minutes', readMinutes);
         }
     });
 });

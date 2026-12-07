@@ -21,6 +21,7 @@ import csv
 import json
 import sys
 import time
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -31,6 +32,7 @@ sys.path.insert(0, str(ROOT.parent / "ai-service"))
 sys.path.insert(0, str(ROOT))
 
 from eval_datasets import DATASETS  # noqa: E402
+from bench_candidate import resolve_sample_path  # noqa: E402
 
 RESULTS_DIR = ROOT / "results"
 DATA_DIR = ROOT / "data"
@@ -47,34 +49,39 @@ def load_analyzer(media_type: str):
     return analyze_video
 
 
-def run_scores(key: str, limit: int | None) -> tuple[list[dict], dict]:
+def run_scores(key: str, limit: int | None, *, fresh: bool = False) -> tuple[list[dict], dict]:
     """يحلل كل عينة ويسجل النتيجة في scores.jsonl (يستأنف من حيث توقف)."""
     manifest = json.loads((DATA_DIR / key / "manifest.json").read_text(encoding="utf-8"))
     analyzer = load_analyzer(manifest["media_type"])
     scores_path = DATA_DIR / key / "scores.jsonl"
 
     done: dict[str, dict] = {}
-    if scores_path.exists():
+    if not fresh and scores_path.exists():
         for line in scores_path.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 row = json.loads(line)
                 done[row["path"]] = row
 
-    items = manifest["items"][:limit] if limit else manifest["items"]
+    items = manifest["items"]
+    if limit is not None:
+        real = [item for item in items if item["label"] == 0][:limit // 2]
+        fake = [item for item in items if item["label"] == 1][:limit - len(real)]
+        items = real + fake
     model_info: dict = {}
-    with scores_path.open("a", encoding="utf-8") as out:
+    with (nullcontext() if fresh else scores_path.open("a", encoding="utf-8")) as out:
         for i, item in enumerate(items, 1):
             if item["path"] in done:
                 continue
             started = time.perf_counter()
             row = {"path": item["path"], "label": item["label"], "split": item["split"], "source": item["source"]}
             try:
-                result = analyzer(item["path"])
+                result = analyzer(str(resolve_sample_path(item["path"])))
                 row.update({"probability": result["manipulation_probability"], "model": result["model"], "seconds": round(time.perf_counter() - started, 2)})
             except Exception as exc:  # noqa: BLE001 - نسجل الفشل ولا نخفيه
                 row.update({"error": f"{type(exc).__name__}: {exc}"[:200], "seconds": round(time.perf_counter() - started, 2)})
-            out.write(json.dumps(row, ensure_ascii=False) + "\n")
-            out.flush()
+            if out is not None:
+                out.write(json.dumps(row, ensure_ascii=False) + "\n")
+                out.flush()
             done[item["path"]] = row
             if i % 10 == 0 or i == len(items):
                 print(f"  [{key}] analyzed {i}/{len(items)}", flush=True)
@@ -147,11 +154,12 @@ def three_class(probs: np.ndarray, labels: np.ndarray, fake_t: float = 70.0, rea
         "uncertain_rate": float((~decided).mean()) if len(probs) else 0.0,
         "accuracy_on_decided": float(correct[decided].mean()) if decided.any() else None,
         "decided_samples": int(decided.sum()),
+        "correct_samples": int(correct.sum()),
     }
 
 
-def evaluate(key: str, limit: int | None) -> dict:
-    rows, manifest = run_scores(key, limit)
+def evaluate(key: str, limit: int | None, *, fresh: bool = False, results_dir: Path = RESULTS_DIR) -> dict:
+    rows, manifest = run_scores(key, limit, fresh=fresh)
     ok = [r for r in rows if "probability" in r]
     failed = [r for r in rows if "probability" not in r]
 
@@ -197,15 +205,26 @@ def evaluate(key: str, limit: int | None) -> dict:
         **{k: default[k] for k in ("accuracy", "precision", "recall", "f1", "false_positive_rate", "false_negative_rate", "confusion_matrix")},
         "threshold": 50.0,
     }
+    if manifest["media_type"] == "image":
+        attempted = sum(row["split"] == "test" for row in rows)
+        platform = report["platform_three_class"]
+        correct = platform["correct_samples"]
+        report["image_accuracy_target"] = {
+            "minimum_accuracy": 0.95,
+            "test_attempted": attempted,
+            "coverage": platform["decided_samples"] / attempted,
+            "accuracy_on_all_test_attempts": correct / attempted,
+            "met_on_this_test": fresh and limit is None and correct / attempted >= 0.95,
+        }
 
-    RESULTS_DIR.mkdir(exist_ok=True)
-    (RESULTS_DIR / f"{key}.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    with (RESULTS_DIR / f"{key}_samples.csv").open("w", newline="", encoding="utf-8") as fh:
+    results_dir.mkdir(parents=True, exist_ok=True)
+    (results_dir / f"{key}.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    with (results_dir / f"{key}_samples.csv").open("w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh)
         writer.writerow(["source", "split", "label", "manipulation_probability", "seconds", "error"])
         for r in rows:
             writer.writerow([r["source"], r["split"], r["label"], r.get("probability", ""), r["seconds"], r.get("error", "")])
-    write_markdown(key, report)
+    write_markdown(key, report, results_dir)
     return report
 
 
@@ -213,7 +232,7 @@ def pct(x: float | None) -> str:
     return "—" if x is None else f"{x * 100:.1f}%"
 
 
-def write_markdown(key: str, r: dict) -> None:
+def write_markdown(key: str, r: dict, results_dir: Path) -> None:
     cm = r["confusion_matrix"]
     lines = [
         f"# نتائج التقييم: {key}", "",
@@ -245,21 +264,33 @@ def write_markdown(key: str, r: dict) -> None:
         "- هذه الأرقام تخص هذه العينة فقط، وقد تختلف على محتوى حقيقي مختلف أو تقنيات تزييف أحدث أو ملفات مضغوطة.",
         "- لا تُعد النتائج دليلًا على أن النظام يكتشف كل أنواع التزييف.",
     ]
-    (RESULTS_DIR / f"{key}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if target := r.get("image_accuracy_target"):
+        lines.extend([
+            "", "## هدف دقة تصنيف الصور",
+            f"- الهدف: **{pct(target['minimum_accuracy'])}**",
+            f"- نسبة القرارات الصحيحة من جميع محاولات الاختبار، بما فيها غير الحاسمة والمتعذرة: **{pct(target['accuracy_on_all_test_attempts'])}**",
+            f"- نسبة محاولات الاختبار التي أعطت قرارًا حاسمًا: **{pct(target['coverage'])}**",
+        ])
+    (results_dir / f"{key}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate detection models on real test data")
     parser.add_argument("--dataset", choices=sorted(DATASETS), required=True)
     parser.add_argument("--limit", type=int, default=None, help="حدّ لعدد العينات (للتجربة السريعة فقط)")
+    parser.add_argument("--fresh", action="store_true", help="Run the current analyzer without reading or writing cached predictions")
+    parser.add_argument("--results-dir", type=Path, default=RESULTS_DIR)
     args = parser.parse_args()
+    if args.limit is not None and args.limit < 2:
+        parser.error("--limit must be at least 2")
 
-    report = evaluate(args.dataset, args.limit)
+    report = evaluate(args.dataset, args.limit, fresh=args.fresh, results_dir=args.results_dir)
     d = report["operating_points"]["default_50"]
     print(json.dumps({
         "dataset": args.dataset, "n_test": report["n_test"], "failed": report["n_failed"],
         "accuracy": round(d["accuracy"], 4), "precision": round(d["precision"], 4), "recall": round(d["recall"], 4),
         "f1": round(d["f1"], 4), "auc": report["auc"], "confusion_matrix": d["confusion_matrix"],
+        **({"image_accuracy_target": report["image_accuracy_target"]} if "image_accuracy_target" in report else {}),
     }, indent=2))
 
 

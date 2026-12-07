@@ -29,6 +29,7 @@
 |---|---|---|
 | كشف الوجوه المزيفة | [`prithivMLmods/Deep-Fake-Detector-v2-Model`](https://huggingface.co/prithivMLmods/Deep-Fake-Detector-v2-Model) | Apache-2.0 |
 | كشف الصور المولّدة بالذكاء الاصطناعي | [`umm-maybe/AI-image-detector`](https://huggingface.co/umm-maybe/AI-image-detector) | CC-BY-4.0 |
+| كشف وتحديد مواضع التعبئة التوليدية/التعديل الموضعي | [`aonuzhdin/FUSED`](https://huggingface.co/aonuzhdin/FUSED) | MIT |
 | كشف الأصوات المولّدة/المستنسخة | [`MelodyMachine/Deepfake-audio-detection-V2`](https://huggingface.co/MelodyMachine/Deepfake-audio-detection-V2) | Apache-2.0 |
 
 تُستخدم نماذج الصور نفسها في تحليل الفيديو (عبر أخذ عينات من الإطارات)، ونموذج الصوت في تحليل المسار الصوتي للفيديو إن وُجد. التفاصيل الكاملة وأسباب الاختيار في [docs/ACADEMIC.md](docs/ACADEMIC.md).
@@ -72,10 +73,19 @@ php artisan serve --port=8010
 في نافذة طرفية أخرى شغّل الطابور (لازم لتحليل الملفات في الخلفية):
 
 ```bash
-php artisan queue:work
+php artisan analysis:work
 ```
 
+على Windows يشغّل `start-aimv.ps1` عاملين للتحليل تلقائيًا، مع فحص الطابور كل ثانية. لزيادة السعة على جهاز أقوى استخدم `-AnalysisWorkers 3` أو `4`؛ زيادة العمال تقلل انتظار الملفات عند تراكمها، لكنها لا تسرّع تحليل صورة واحدة وقد تزيد استهلاك المعالج والذاكرة.
+
+شغّل العامل من مجلد النسخة نفسها التي تستقبل الملفات. تُخصص قائمة التحليل تلقائيًا
+حسب مسار التخزين حتى لا تسحب نسخة احتياطية طلبات نسخة أخرى عند مشاركة قاعدة البيانات.
+يمكن ضبط `AIMV_ANALYSIS_QUEUE` صراحةً إذا كانت عدة خوادم تستخدم التخزين المشترك نفسه.
+
 ### 2) خدمة الذكاء الاصطناعي (FastAPI)
+
+لربط كشف الصور بـ Hive بدل النماذج المحلية، راجع [إعداد Hive واختبار المفتاح](docs/HIVE.md).
+لمقارنة عدة خدمات بالتوازي، راجع [Hive وSightengine وAI or Not](docs/IMAGE_PROVIDERS.md).
 
 ```bash
 cd ai-service
@@ -91,6 +101,30 @@ uvicorn app.main:app --host 127.0.0.1 --port 8001
 ### 3) افتح المنصة
 
 `http://127.0.0.1:8010`
+
+## تطبيق أندرويد
+
+المنصة تبقى كما هي، ومعها تطبيق أندرويد يعرضها نفسها (الحساب والسجل والنتائج واحدة، والتحليل يجري على الخادم).
+
+- **الملف:** `AIMediaVerifier.apk` في جذر المشروع، ونسخة في `web/public/downloads` تُنزَّل من صفحة `/app`.
+- **التجربة على محاكي في هذا الحاسوب:** انقر مرتين على `تشغيل الكل.bat`. يشغّل خدمات المنصة، ثم محاكي أندرويد (Android 14)، يثبّت التطبيق عليه ويفتحه متصلًا بالمنصة. يتطلب في Android SDK: `emulator` و `platform-tools` و `system-images\android-34\default\x86_64`.
+- **على هاتف حقيقي:** شغّل `start-aimv-phone.bat` على الحاسوب (يجعل الموقع يستمع على `0.0.0.0:8010`)، ثبّت الملف على الهاتف، وأدخل «عنوان الهاتف» الذي يطبعه السكربت. الهاتف والحاسوب على شبكة Wi-Fi نفسها، وقد يطلب جدار حماية ويندوز السماح لـ PHP.
+- **إعادة البناء:** `powershell -ExecutionPolicy Bypass -File apps\android\build.ps1` (يتطلب JDK و Android build-tools 30.0.3 و platform 30).
+- ملف APK موقَّع بمفتاح تجريبي محلي، وليس معدًّا للنشر في المتاجر.
+- المنصة قابلة للتثبيت أيضًا من المتصفح (PWA) من صفحة `/app`.
+
+## النسخة المحمولة (للنقل إلى حاسوب آخر)
+
+لنقل المنصة والتطبيق إلى حاسوب ويندوز آخر دون تثبيت أي شيء عليه:
+
+```bash
+powershell -ExecutionPolicy Bypass -File apps\portable\make-portable.ps1
+```
+
+ينتج مجلدًا `AIMV-Portable` وملفًا `AIMV-Portable.zip` في مجلد المستخدم، وفيهما كل شيء: PHP، بايثون ومكتباته، FFmpeg، النماذج الثلاثة (تُحمَّل بلا إنترنت)، قاعدة بيانات SQLite مهيأة بالحسابات التجريبية ومقاييس التقييم، ملف APK، ومحاكي أندرويد. على الحاسوب الآخر يُفك الضغط إلى مسار بأحرف إنجليزية (مثل `C:\AIMV`) ثم يُشغَّل أحد الملفات: 1-Start-Platform.bat، 2-Start-Platform-and-App.bat، 3-Start-for-Phone.bat، 4-Stop.bat. التفاصيل في `README-AR.txt` داخل المجلد.
+
+- النسخة المحمولة تستخدم SQLite بدل MariaDB، فلا تحتاج XAMPP، وبياناتها مستقلة عن بيانات هذا المشروع.
+- المحاكي يحتاج ميزة Windows Hypervisor Platform على الحاسوب الآخر؛ بدونها تعمل المنصة ويُستخدم التطبيق على هاتف حقيقي.
 
 ## الحسابات التجريبية
 
@@ -118,14 +152,28 @@ cd ai-service && .venv/Scripts/python.exe -m pytest
 ```bash
 cd evaluation
 ../ai-service/.venv/Scripts/python.exe download_samples.py --dataset faces_real_vs_fake --per-class 150
-../ai-service/.venv/Scripts/python.exe evaluate.py --dataset faces_real_vs_fake
+../ai-service/.venv/Scripts/python.exe evaluate.py --dataset faces_real_vs_fake --fresh
 
 # استيراد النتائج إلى لوحة المدير
 cd ../web
 php artisan evaluation:import ../evaluation/results/faces_real_vs_fake.json
 ```
 
-تفاصيل مجموعات البيانات، ومنهجية التقييم، والنتائج الفعلية المقاسة (ليست 90% ثابتة) في [docs/ACADEMIC.md](docs/ACADEMIC.md).
+لتقييم دقة الصور شغّل التقييم على مجموعتي `faces_real_vs_fake` و`ai_art_vs_real`. يعيد الخيار
+`--fresh` تحليل العينات بالإعدادات الحالية. يعرض التقرير نسبة القرارات الصحيحة من جميع محاولات
+الاختبار، ويحسب الصور غير الحاسمة أو المتعذرة ضمن المقام عند المقارنة بهدف 95٪.
+لتقييم النماذج المحلية دون إرسال الصور إلى خدمة خارجية، عيّن `AI_ENGINE_PROVIDER=local`
+في بيئة التشغيل قبل بدء القياس. عتبات التقرير 30٪ و70٪، وهي الإعدادات الافتراضية في المنصة.
+تفاصيل مجموعات البيانات ومنهجية التقييم في [docs/ACADEMIC.md](docs/ACADEMIC.md).
+
+لكشف وتحديد المناطق التي عُدّلت داخل صورة أصلية عبر أدوات التعبئة التوليدية، ثبّت النموذج المتخصص مرة واحدة:
+
+```powershell
+cd ai-service
+powershell -ExecutionPolicy Bypass -File install-fused.ps1
+```
+
+يحمّل الإعداد checkpoint بحجم يقارب 306MB وbackbone ConvNeXt بحجم يقارب 3.39GB. يمكن تعطيل الوحدة بتعيين `AI_FUSED_ENABLED=0`. تعرض النتيجة درجة النموذج وخريطة حرارية للمنطقة المشتبه بها. الوحدة موسومة تجريبية إلى أن تُقاس على تعديلات Gemini وChatGPT وPhotoshop الخاصة بالمشروع.
 
 ## التوثيق الإضافي
 

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AI Media Verifier</string>
+    <string name="setup_title">Connect to the platform</string>
+    <string name="setup_text">Enter the address of the computer running AI Media Verifier. The phone and the computer must be on the same Wi-Fi network.</string>
+    <string name="setup_hint">http://192.168.1.10:8010</string>
+    <string name="setup_connect">Connect</string>
+    <string name="setup_checking">Checking the connection…</string>
+    <string name="setup_invalid">Enter an address that starts with http:// or https://</string>
+    <string name="setup_unreachable">The platform could not be reached at this address. Make sure it is running in phone mode and that both devices are on the same network.</string>
+    <string name="error_title">No connection to the platform</string>
+    <string name="error_text">The analysis runs on the server, so a connection to it is required.</string>
+    <string name="error_retry">Try again</string>
+    <string name="error_change">Change server address</string>
+    <string name="download_started">Downloading the file…</string>
+    <string name="choose_file">Choose a file</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_check">Check</string>
+    <string name="nav_history">History</string>
+    <string name="nav_more">More</string>
+    <string name="menu_compare">Compare two results</string>
+    <string name="menu_account">My account</string>
+    <string name="menu_theme">Light / dark mode</string>
+    <string name="menu_language">العربية / English</string>
+    <string name="menu_reload">Reload page</string>
+</resources>

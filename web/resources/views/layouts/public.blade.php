@@ -20,7 +20,7 @@
             <div class="collapse navbar-collapse" id="publicNav">
                 @php
                     // نجمع صفحات التعريف الثلاث في قائمة منسدلة واحدة لتفادي ازدحام الشريط والتفاف النص
-                    $aboutRoutes = ['pages.about', 'pages.how', 'pages.supported'];
+                    $aboutRoutes = ['pages.about', 'pages.how', 'pages.supported', 'pages.app'];
                 @endphp
                 <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                     <li class="nav-item">
@@ -34,6 +34,7 @@
                             <li><a class="dropdown-item" href="{{ route('pages.about') }}">{{ __('pages.nav.about') }}</a></li>
                             <li><a class="dropdown-item" href="{{ route('pages.how') }}">{{ __('pages.nav.how') }}</a></li>
                             <li><a class="dropdown-item" href="{{ route('pages.supported') }}">{{ __('pages.nav.supported') }}</a></li>
+                            <li><a class="dropdown-item" href="{{ route('pages.app') }}">{{ __('features.nav.app') }}</a></li>
                         </ul>
                     </li>
                     @foreach ([['pages.awareness', 'nav.awareness'], ['pages.faq', 'nav.faq'], ['pages.contact', 'pages.nav.contact']] as [$route, $label])
@@ -43,6 +44,7 @@
                     @endforeach
                 </ul>
                 <div class="d-flex gap-2 align-items-center flex-nowrap auth-actions">
+                    @include('partials.theme-toggle')
                     @include('partials.lang-switch')
                     @auth
                         <a href="{{ auth()->user()->isAdmin() ? route('admin.dashboard') : route('dashboard') }}" class="btn btn-primary btn-sm">{{ __('nav.dashboard') }}</a>
@@ -79,6 +81,7 @@
                     <li><a href="{{ route('pages.supported') }}">{{ __('pages.nav.supported') }}</a></li>
                     <li><a href="{{ route('pages.awareness') }}">{{ __('nav.awareness') }}</a></li>
                     <li><a href="{{ route('reports.verify') }}">{{ __('pages.footer.verify_report') }}</a></li>
+                    <li><a href="{{ route('pages.app') }}">{{ __('features.nav.app') }}</a></li>
                 </ul>
             </div>
             <div class="col-6 col-md-4">

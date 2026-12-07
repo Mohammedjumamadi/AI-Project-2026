@@ -14,6 +14,10 @@ return [
     |
     */
 
+    'image_web_search' => [
+        'key' => env('GOOGLE_VISION_API_KEY'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

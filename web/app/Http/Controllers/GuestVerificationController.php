@@ -9,6 +9,8 @@ use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\VerificationRequest;
 use App\Services\Media\FileValidator;
+use App\Services\Media\ImageWebSearch;
+use App\Services\Ai\ImageReferenceMatch;
 use App\Services\Verification\VerificationIngestor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -44,11 +46,12 @@ class GuestVerificationController extends Controller
             'file.required' => __('upload.errors.required'),
         ]);
 
+        $type = MediaType::from($data['media_type']);
         $verification = $ingestor->ingest(
             User::guestSystem(),
             $request->file('file'),
-            MediaType::from($data['media_type']),
-            forceReanalysis: false,
+            $type,
+            forceReanalysis: $type === MediaType::Image,
             retentionHoursOverride: (int) config('aimv.guest.retention_hours'),
         );
 
@@ -80,18 +83,39 @@ class GuestVerificationController extends Controller
     {
         $this->assertOwnedByThisSession($request, $verification);
 
+        // ─── كشف توقف مشغّل الطابور ────────────────────────────────────────────
+        $verification->expireImageAnalysis();
+        if (
+            $verification->status->value === 'pending'
+            && (int) $verification->progress <= 5
+            && $verification->created_at->diffInSeconds(now()) > 35
+        ) {
+            $verification->forceFill([
+                'status'        => 'failed',
+                'progress'      => 0,
+                'stage'         => null,
+                'error_message' => 'queue_offline',
+                'completed_at'  => now(),
+            ])->save();
+        }
+        // ─────────────────────────────────────────────────────────────────────────
+
+        $verification->refresh();
         $final = $verification->status->isFinal();
+        $auditPending = collect(data_get($verification->result?->raw_response ?? [], 'image_audit.models', []))
+            ->contains(fn ($model) => ($model['key'] ?? '') === 'fused_inpainting_localizer' && ($model['status'] ?? '') === 'pending');
 
         return response()->json([
-            'status' => $verification->status->value,
+            'status'       => $verification->status->value,
             'status_label' => $verification->status->label(),
-            'progress' => (int) $verification->progress,
-            'stage' => $verification->stage,
-            'stage_label' => $verification->stage ? __('verifications.stages.'.$verification->stage) : null,
-            'final' => $final,
-            'failed' => $verification->status->value === 'failed',
-            'error' => $verification->status->value === 'failed' ? __('ai_errors.'.($verification->error_message ?: 'unexpected')) : null,
-            'url' => $final ? route('guest.show', $verification) : null,
+            'progress'     => (int) $verification->progress,
+            'stage'        => $verification->stage,
+            'stage_label'  => $verification->stage ? __('verifications.stages.'.$verification->stage) : null,
+            'final'        => $final,
+            'failed'       => $verification->status->value === 'failed',
+            'audit_pending' => $auditPending,
+            'error'        => $verification->status->value === 'failed' ? __('ai_errors.'.($verification->error_message ?: 'unexpected')) : null,
+            'url'          => $final ? route('guest.show', $verification) : null,
         ])->header('Cache-Control', 'no-store');
     }
 
@@ -100,12 +124,27 @@ class GuestVerificationController extends Controller
         $this->assertOwnedByThisSession($request, $verification);
 
         $verification->load(['mediaFile', 'result.indicators', 'result.modelVersion']);
+        $result = ImageReferenceMatch::forDisplay($verification->mediaFile, $verification->result);
 
         return view('guest.result', [
             'verification' => $verification,
-            'result' => $verification->result,
+            'result' => $result,
             'media' => $verification->mediaFile,
+            'insights' => app(\App\Services\Media\MetadataInsights::class)->for($verification->mediaFile, $verification->result),
         ]);
+    }
+
+    public function webSearch(Request $request, VerificationRequest $verification, ImageWebSearch $search): RedirectResponse
+    {
+        $this->assertOwnedByThisSession($request, $verification);
+        abort_unless($verification->status->hasResult(), 404);
+
+        abort_unless($verification->mediaFile->media_type === MediaType::Image, 404);
+        $query = $request->validate(['archive_query' => ['sometimes', 'required', 'string', 'min:2', 'max:160']])['archive_query'] ?? null;
+        $result = $query === null ? $search->search($verification->mediaFile) : $search->searchArchive($query);
+        $request->session()->put('image_web_search', ['id' => $verification->id, 'result' => $result]);
+
+        return redirect()->route('guest.show', $verification);
     }
 
     public function media(Request $request, VerificationRequest $verification): BinaryFileResponse

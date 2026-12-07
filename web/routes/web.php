@@ -11,6 +11,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicReportController;
+use App\Http\Controllers\PwaController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportVerificationController;
 use App\Http\Controllers\SettingsController;
@@ -23,6 +24,11 @@ use Illuminate\Support\Facades\Route;
 */
 Route::get('/', [PageController::class, 'home'])->name('home');
 Route::get('/lang/{locale}', [LocaleController::class, 'switch'])->name('locale.switch');
+
+// التطبيق القابل للتثبيت (PWA)
+Route::get('/manifest.webmanifest', [PwaController::class, 'manifest'])->name('pwa.manifest');
+Route::get('/offline', [PwaController::class, 'offline'])->name('pwa.offline');
+Route::get('/app', [PwaController::class, 'app'])->name('pages.app');
 
 Route::name('pages.')->group(function () {
     Route::get('/about', [PageController::class, 'about'])->name('about');
@@ -51,6 +57,7 @@ Route::prefix('guest')->name('guest.')->middleware(['guest', 'throttle:public-re
     Route::get('/verifications/{verification}/status', [GuestVerificationController::class, 'status'])->name('status');
     Route::get('/verifications/{verification}', [GuestVerificationController::class, 'show'])->name('show');
     Route::get('/verifications/{verification}/media', [GuestVerificationController::class, 'media'])->name('media');
+    Route::post('/verifications/{verification}/web-search', [GuestVerificationController::class, 'webSearch'])->middleware('throttle:6,1')->name('web-search');
     Route::get('/verifications/{verification}/frames/{indicator}', [GuestVerificationController::class, 'frame'])->name('frame');
     // «طباعة التقرير» للزائر: يحفظ وجهة العودة ثم يحوّله إلى الدخول أو التسجيل
     Route::get('/verifications/{verification}/report-access/{via}', [GuestVerificationController::class, 'reportAccess'])
@@ -93,6 +100,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::prefix('verifications')->name('verifications.')->group(function () {
         Route::get('/', [VerificationController::class, 'index'])->name('index');
         Route::get('/new', [VerificationController::class, 'create'])->name('create');
+        Route::get('/compare', [VerificationController::class, 'compare'])->name('compare');
         Route::post('/', [VerificationController::class, 'store'])->middleware('throttle:uploads')->name('store');
         Route::get('/{verification}', [VerificationController::class, 'show'])->name('show');
         Route::get('/{verification}/progress', [VerificationController::class, 'progress'])->name('progress');
@@ -100,6 +108,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/{verification}/retry', [VerificationController::class, 'retry'])->name('retry');
         Route::delete('/{verification}', [VerificationController::class, 'destroy'])->name('destroy');
         Route::get('/{verification}/media', [VerificationController::class, 'media'])->name('media');
+        Route::post('/{verification}/web-search', [VerificationController::class, 'webSearch'])->middleware('throttle:6,1')->name('web-search');
         Route::get('/{verification}/print', [ReportController::class, 'print'])->name('print');
         Route::get('/{verification}/frames/{indicator}', [VerificationController::class, 'frame'])->name('frame');
         Route::post('/{verification}/share', [ShareController::class, 'store'])->name('share.store');

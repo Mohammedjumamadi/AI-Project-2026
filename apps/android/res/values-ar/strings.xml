@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AI Media Verifier</string>
+    <string name="setup_title">الاتصال بالمنصة</string>
+    <string name="setup_text">أدخل عنوان الحاسوب الذي تعمل عليه منصة AI Media Verifier. يجب أن يكون الهاتف والحاسوب على شبكة Wi-Fi نفسها.</string>
+    <string name="setup_hint">http://192.168.1.10:8010</string>
+    <string name="setup_connect">اتصال</string>
+    <string name="setup_checking">جارٍ فحص الاتصال…</string>
+    <string name="setup_invalid">أدخل عنوانًا يبدأ بـ http:// أو https://</string>
+    <string name="setup_unreachable">تعذّر الوصول إلى المنصة على هذا العنوان. تأكد أنها تعمل بوضع الهاتف وأن الجهازين على الشبكة نفسها.</string>
+    <string name="error_title">لا يوجد اتصال بالمنصة</string>
+    <string name="error_text">التحليل يجري على الخادم، لذلك يلزم الاتصال به.</string>
+    <string name="error_retry">إعادة المحاولة</string>
+    <string name="error_change">تغيير عنوان الخادم</string>
+    <string name="download_started">جارٍ تنزيل الملف…</string>
+    <string name="choose_file">اختر ملفًا</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_check">فحص</string>
+    <string name="nav_history">السجل</string>
+    <string name="nav_more">المزيد</string>
+    <string name="menu_compare">مقارنة نتيجتين</string>
+    <string name="menu_account">حسابي</string>
+    <string name="menu_theme">الوضع الفاتح / الداكن</string>
+    <string name="menu_language">العربية / English</string>
+    <string name="menu_reload">تحديث الصفحة</string>
+</resources>

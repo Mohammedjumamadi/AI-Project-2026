@@ -1,6 +1,7 @@
 @extends('layouts.base')
 
 @section('title', __('reports.print.title').' '.$verification->reference_number)
+@section('light-only', '1')
 
 {{--
     تقرير الطباعة: يعرض فقط بيانات نتيجة التحليل المخزّنة فعلًا (لا قيم افتراضية أو مولّدة).

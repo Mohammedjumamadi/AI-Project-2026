@@ -320,11 +320,12 @@ class AdminPanelTest extends TestCase
 
     public function test_activity_log_can_be_filtered(): void
     {
+        // الوصف المعروض يأتي من ترجمة رمز النشاط (lang/*/activity.php) لا من النص المخزَّن
         ActivityLog::factory()->create(['action' => 'auth.login', 'description' => 'فريد-أ']);
         ActivityLog::factory()->create(['action' => 'report.shared', 'description' => 'فريد-ب']);
 
         $this->actingAs($this->admin)->get(route('admin.activity.index', ['action' => 'report']))
-            ->assertSee('فريد-ب')->assertDontSee('فريد-أ');
+            ->assertSee(__('activity.report_shared'))->assertDontSee(__('activity.auth_login'));
     }
 
     public function test_purge_can_be_triggered_manually(): void

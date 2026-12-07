@@ -228,6 +228,22 @@ class UploadPipelineTest extends TestCase
         $this->assertNull(VerificationRequest::orderByDesc('id')->first()->reused_from_id);
     }
 
+    public function test_image_results_from_the_previous_decision_policy_are_reanalyzed(): void
+    {
+        $legacy = $this->fakeAnalysis(95);
+        unset($legacy['technical']['image_decision_version']);
+        $this->fakeAiReturns($legacy);
+        $user = User::factory()->create();
+        $this->upload($user, $this->jpeg());
+
+        $this->fakeAiReturns($this->fakeAnalysis(54));
+        $this->upload($user, $this->jpeg('again.jpg'));
+
+        $latest = VerificationRequest::latest('id')->firstOrFail();
+        $this->assertNull($latest->reused_from_id);
+        $this->assertSame(Classification::Uncertain, $latest->result->classification);
+    }
+
     public function test_reuse_is_reclassified_with_the_current_thresholds(): void
     {
         $this->fakeAiReturns($this->fakeAnalysis(82));

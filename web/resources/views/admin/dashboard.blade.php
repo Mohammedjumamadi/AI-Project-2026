@@ -95,7 +95,7 @@
                 <thead><tr><th scope="col">{{ __('admin.activity.action') }}</th><th scope="col">{{ __('admin.activity.description') }}</th><th scope="col">{{ __('admin.activity.user') }}</th><th scope="col">{{ __('admin.activity.when') }}</th></tr></thead>
                 <tbody>
                     @forelse ($activities as $log)
-                        <tr><td class="ltr-text small">{{ $log->action }}</td><td class="small">{{ $log->description }}</td><td class="small">{{ $log->user?->email ?? '—' }}</td><td class="small text-nowrap">{{ $log->created_at->diffForHumans() }}</td></tr>
+                        <tr><td class="ltr-text small">{{ $log->action }}</td><td class="small">{{ $log->label() }}</td><td class="small">{{ $log->user?->email ?? '—' }}</td><td class="small text-nowrap">{{ $log->created_at->diffForHumans() }}</td></tr>
                     @empty
                         <tr><td colspan="4" class="text-center text-muted py-4">{{ __('common.no_data') }}</td></tr>
                     @endforelse

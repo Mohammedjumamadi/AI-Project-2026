@@ -18,6 +18,7 @@
                     <li><a href="{{ route('pages.supported') }}">{{ __('landing.nav.supported') }}</a></li>
                     <li><a href="{{ route('pages.awareness') }}">{{ __('landing.nav.awareness') }}</a></li>
                     <li><a href="{{ route('reports.verify') }}">{{ __('pages.footer.verify_report') }}</a></li>
+                    <li><a href="{{ route('pages.app') }}">{{ __('features.nav.app') }}</a></li>
                 </ul>
             </div>
             <div class="col-6 col-lg-3">

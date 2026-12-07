@@ -3,7 +3,7 @@
 @section('title', __('verifications.progress.title'))
 
 @php
-    $steps = collect(['queued', 'sending', 'analyzing', 'saving'])
+    $steps = collect(['queued', 'sending', 'provenance', 'analyzing', 'saving'])
         ->map(fn ($key) => ['key' => $key, 'label' => __('verifications.stages.'.$key)])->all();
 
     $trackerConfig = [

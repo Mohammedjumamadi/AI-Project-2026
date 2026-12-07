@@ -63,8 +63,7 @@ def score_all(key: str, model_ref: str) -> dict:
         try:
             s.append(score_fn(item["path"]))
         except Exception as exc:  # noqa: BLE001
-            print(f"  skip {item['source']}: {exc}")
-            continue
+            raise RuntimeError(f"Evaluation failed for {item['source']}; refusing a partial comparison") from exc
         y.append(item["label"]); sp.append(item.get("split", "test"))
     return metrics(np.array(s), np.array(y), np.array(sp))
 
@@ -73,11 +72,13 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", choices=sorted(TARGETS), nargs="*")
     parser.add_argument("--promote", action="store_true")
+    parser.add_argument("--models-dir", type=Path, default=ROOT / "models")
+    parser.add_argument("--report", type=Path, default=ROOT / "results" / "compare.json")
     args = parser.parse_args()
 
     results = {}
     for key in args.only or TARGETS:
-        trained = ROOT / "models" / key
+        trained = args.models_dir / key
         if not (trained / "model.safetensors").exists():
             print(f"[{key}] no fine-tuned model yet, skipping")
             continue
@@ -102,8 +103,8 @@ def main() -> None:
         elif args.promote:
             print(f"[{key}] not promoted (did not clearly beat the original)")
 
-    out = ROOT / "results" / "compare.json"
-    out.parent.mkdir(exist_ok=True)
+    out = args.report
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "results": results}, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"saved {out}")
 

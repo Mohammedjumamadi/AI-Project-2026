@@ -24,6 +24,10 @@ Alpine.data('uploader', (cfg) => ({
     uploading: false,
     percent: 0,
     error: null,
+    // الفحص الجماعي (يُفعَّل بـ cfg.batchMax): قائمة ملفات تُرفع واحدًا تلو الآخر إلى المسار نفسه
+    queue: [],
+    batchRunning: false,
+    batchDone: false,
 
     get extensions() {
         return cfg.types[this.type] || [];
@@ -41,10 +45,51 @@ Alpine.data('uploader', (cfg) => ({
     clearFile() {
         this.file = null;
         this.error = null;
+        this.queue = [];
+        this.batchDone = false;
         if (this.$refs.file) this.$refs.file.value = '';
     },
     pick(event) {
-        this.setFile(event.target.files[0]);
+        this.take(event.target.files);
+    },
+    /** ملف واحد يسلك المسار المعتاد؛ عدة ملفات (إن كان الفحص الجماعي مفعّلًا) تدخل القائمة. */
+    take(files) {
+        if (cfg.batchMax && files.length > 1) {
+            this.setQueue(Array.from(files));
+            return;
+        }
+        this.queue = [];
+        this.batchDone = false;
+        this.setFile(files[0]);
+    },
+    /** نوع الوسيط الذي ينتمي إليه الامتداد، أو null إن لم يكن مدعومًا. */
+    typeOf(file) {
+        const ext = file.name.split('.').pop().toLowerCase();
+        return Object.keys(cfg.types).find((t) => cfg.types[t].includes(ext)) || null;
+    },
+    setQueue(files) {
+        this.file = null;
+        this.batchDone = false;
+        this.error = files.length > cfg.batchMax ? cfg.messages.batchTooMany.replace(':max', cfg.batchMax) : null;
+        this.queue = files.slice(0, cfg.batchMax).map((file, index) => {
+            const type = this.typeOf(file);
+            const item = { id: index, file, name: file.name, size: humanSize(file.size), type, state: 'waiting', percent: 0, message: '', url: null };
+            if (!type) {
+                item.state = 'error';
+                item.message = cfg.messages.batchUnsupported;
+            } else if (file.size > cfg.maxBytes) {
+                item.state = 'error';
+                item.message = cfg.messages.tooLarge.replace(':max', cfg.maxLabel);
+            }
+            return item;
+        });
+        if (this.$refs.file) this.$refs.file.value = '';
+    },
+    removeFromQueue(id) {
+        this.queue = this.queue.filter((item) => item.id !== id);
+    },
+    get queueReady() {
+        return this.queue.filter((item) => item.state === 'waiting').length;
     },
     /** صورة ملتقطة بالكاميرا: تُنقل إلى حقل الرفع الأصلي (name="file") ليُرسل بالطريقة نفسها. */
     capture(event) {
@@ -56,7 +101,10 @@ Alpine.data('uploader', (cfg) => ({
     drop(event) {
         this.dragging = false;
         const files = event.dataTransfer.files;
-        if (files.length) {
+        if (cfg.batchMax && files.length > 1) {
+            this.setQueue(Array.from(files));
+        } else if (files.length) {
+            this.queue = [];
             this.$refs.file.files = files;
             this.setFile(files[0]);
         }
@@ -68,6 +116,9 @@ Alpine.data('uploader', (cfg) => ({
             return;
         }
         const ext = file.name.split('.').pop().toLowerCase();
+        // إن كان الامتداد يخص نوعًا آخر مدعومًا، نبدّل النوع تلقائيًا بدل رفض الملف
+        const detected = this.typeOf(file);
+        if (detected && detected !== this.type) this.type = detected;
         if (!this.extensions.includes(ext)) {
             this.error = cfg.messages.extension.replace(':types', this.extensions.join(', ').toUpperCase());
             this.clearFileKeepError();
@@ -87,6 +138,11 @@ Alpine.data('uploader', (cfg) => ({
 
     submit(event) {
         if (!window.XMLHttpRequest || !window.FormData || this.uploading) return;
+        if (this.queue.length) {
+            event.preventDefault();
+            this.submitBatch(event.target);
+            return;
+        }
         if (!this.file) {
             event.preventDefault();
             this.error = cfg.messages.required;
@@ -130,6 +186,63 @@ Alpine.data('uploader', (cfg) => ({
     fail(message) {
         this.uploading = false;
         this.error = message;
+    },
+
+    /** يرفع ملفات القائمة واحدًا تلو الآخر؛ كل ملف طلب تحقق مستقل له رابط نتيجته. */
+    async submitBatch(form) {
+        if (this.batchRunning) return;
+        if (!form.querySelector('[name="consent"]')?.checked) {
+            this.error = cfg.messages.consent;
+            return;
+        }
+        this.error = null;
+        this.batchRunning = true;
+        const token = form.querySelector('[name="_token"]').value;
+        const reanalyze = form.querySelector('[name="reanalyze"]')?.checked;
+
+        for (const item of this.queue) {
+            if (item.state !== 'waiting') continue;
+            item.state = 'uploading';
+            const data = new FormData();
+            data.append('_token', token);
+            data.append('media_type', item.type);
+            data.append('consent', '1');
+            if (reanalyze) data.append('reanalyze', '1');
+            data.append('file', item.file);
+            try {
+                item.url = await this.sendOne(form.action, data, (percent) => (item.percent = percent));
+                item.state = 'done';
+            } catch (message) {
+                item.state = 'error';
+                item.message = message;
+            }
+        }
+        this.batchRunning = false;
+        this.batchDone = true;
+    },
+    sendOne(url, data, onProgress) {
+        return new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', url);
+            xhr.setRequestHeader('Accept', 'application/json');
+            xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+            xhr.upload.onprogress = (e) => {
+                if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+            };
+            xhr.onerror = () => reject(cfg.messages.network);
+            xhr.onload = () => {
+                let body = {};
+                try {
+                    body = JSON.parse(xhr.responseText);
+                } catch (e) {}
+                if (xhr.status >= 200 && xhr.status < 300 && body.redirect) resolve(body.redirect);
+                else if (xhr.status === 422 && body.errors) reject(Object.values(body.errors).flat()[0]);
+                else if (xhr.status === 413) reject(cfg.messages.tooLarge.replace(':max', cfg.maxLabel));
+                else if (xhr.status === 429) reject(cfg.messages.throttle);
+                else reject(cfg.messages.generic);
+            };
+            xhr.send(data);
+        });
     },
 }));
 
@@ -233,6 +346,113 @@ document.querySelectorAll('form[data-field-states]').forEach((form) => {
         if (!field.classList?.contains('form-control') || field.type === 'password') return;
         field.classList.toggle('is-valid', field.value.trim() !== '' && field.checkValidity() && !field.classList.contains('is-invalid'));
     });
+});
+
+/** الوضع الفاتح/الداكن: الاختيار يُحفظ في المتصفح ويُطبَّق قبل رسم الصفحة (layouts/base). */
+const themeRoot = document.documentElement;
+const syncThemeButtons = () => {
+    const dark = themeRoot.getAttribute('data-theme') === 'dark';
+    document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
+        const label = dark ? button.dataset.labelLight : button.dataset.labelDark;
+        button.setAttribute('aria-label', label);
+        button.setAttribute('aria-pressed', String(dark));
+        button.title = label;
+    });
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0c0d10' : '#f6f9fc');
+    // داخل تطبيق أندرويد: نُبلغ التطبيق ليطابق ألوان شريط الحالة وشريط التنقل
+    if (window.AimvApp) {
+        window.AimvApp.setTheme(dark);
+        window.AimvApp.setLanguage(document.documentElement.lang);
+    }
+    Chart.defaults.color = dark ? '#c9ced6' : '#666';
+    Chart.defaults.borderColor = dark ? 'rgba(255, 255, 255, .1)' : 'rgba(0, 0, 0, .1)';
+};
+document.addEventListener('click', (event) => {
+    if (!event.target.closest('[data-theme-toggle]')) return;
+    const dark = themeRoot.getAttribute('data-theme') !== 'dark';
+    if (dark) {
+        themeRoot.setAttribute('data-theme', 'dark');
+        themeRoot.setAttribute('data-bs-theme', 'dark');
+    } else {
+        themeRoot.removeAttribute('data-theme');
+        themeRoot.removeAttribute('data-bs-theme');
+    }
+    try {
+        localStorage.setItem('aimv-theme', dark ? 'dark' : 'light');
+    } catch (e) {}
+    syncThemeButtons();
+    // الرسوم البيانية المرسومة مسبقًا تأخذ ألوان الوضع الجديد
+    Object.values(Chart.instances).forEach((chart) => {
+        Object.values(chart.options.scales || {}).forEach((scale) => {
+            scale.ticks.color = Chart.defaults.color;
+            scale.grid.color = Chart.defaults.borderColor;
+        });
+        if (chart.options.plugins?.legend?.labels) chart.options.plugins.legend.labels.color = Chart.defaults.color;
+        chart.update('none');
+    });
+});
+syncThemeButtons();
+
+/**
+ * التطبيق القابل للتثبيت (PWA): تسجيل عامل الخدمة، وإظهار زر «تثبيت التطبيق» فقط حين يتيح المتصفح التثبيت.
+ */
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+let installPrompt = null;
+const setInstallButtons = (visible) => document.querySelectorAll('[data-pwa-install]').forEach((button) => (button.hidden = !visible));
+const setInstallStatus = (key) => {
+    const status = document.querySelector('[data-pwa-status]');
+    if (!status) return;
+    const text = key ? status.dataset[key] : '';
+    status.hidden = !text;
+    status.querySelector('[data-pwa-status-text]').textContent = text || '';
+};
+if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+    setInstallStatus('textInstalled');
+}
+window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    installPrompt = event;
+    setInstallButtons(true);
+    setInstallStatus(null);
+});
+window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    setInstallButtons(false);
+    setInstallStatus('textInstalled');
+});
+document.addEventListener('click', async (event) => {
+    if (!event.target.closest('[data-pwa-install]') || !installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    setInstallButtons(false);
+});
+
+// Refresh the report when the slow local edit map finishes after the quick result.
+document.querySelectorAll('[data-image-audit-pending="true"][data-status-url]').forEach((panel) => {
+    const pollLocalization = async () => {
+        try {
+            const response = await fetch(panel.dataset.statusUrl, {
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+                cache: 'no-store',
+            });
+            if (response.status === 401 || response.status === 419 || response.status === 404) return;
+            if (response.ok) {
+                const state = await response.json();
+                if (state.audit_pending === false) {
+                    window.location.reload();
+                    return;
+                }
+            }
+        } catch (e) {
+            // Keep the quick result visible if the status endpoint is briefly unavailable.
+        }
+        window.setTimeout(pollLocalization, 5000);
+    };
+    window.setTimeout(pollLocalization, 5000);
 });
 
 Alpine.start();

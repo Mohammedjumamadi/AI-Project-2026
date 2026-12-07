@@ -28,11 +28,15 @@ class MediaProbe
 
         // بيانات EXIF المهمة فقط (بدون إحداثيات GPS حفاظًا على الخصوصية)
         if (function_exists('exif_read_data') && ($info['mime'] ?? '') === 'image/jpeg') {
-            $exif = @exif_read_data($path, 'IFD0', false) ?: [];
-            foreach (['Make', 'Model', 'Software', 'DateTime', 'Orientation'] as $key) {
-                if (isset($exif[$key]) && is_scalar($exif[$key])) {
+            $exif = @exif_read_data($path) ?: [];
+            foreach (['Make', 'Model', 'Software', 'DateTime', 'DateTimeOriginal', 'Orientation'] as $key) {
+                if (isset($exif[$key]) && is_scalar($exif[$key]) && trim((string) $exif[$key]) !== '') {
                     $meta['exif'][$key] = mb_substr(trim((string) $exif[$key]), 0, 100);
                 }
+            }
+            // نسجّل وجود الإحداثيات فقط، ولا نخزّن قيمها
+            if (isset($exif['GPSLatitude'])) {
+                $meta['has_gps'] = true;
             }
         }
 
@@ -80,6 +84,13 @@ class MediaProbe
                 $meta['channels'] = $audio['channels'] ?? null;
             }
             $meta['has_audio'] = $audio !== null;
+            // وسوم الحاوية: برنامج الترميز وتاريخ الإنشاء إن كُتبا في الملف
+            $tags = array_change_key_case($data['format']['tags'] ?? []);
+            foreach (['encoder', 'creation_time'] as $tag) {
+                if (isset($tags[$tag]) && is_scalar($tags[$tag])) {
+                    $meta[$tag] = mb_substr(trim((string) $tags[$tag]), 0, 100);
+                }
+            }
 
             return [
                 'width' => $type === MediaType::Video ? ($video['width'] ?? null) : null,

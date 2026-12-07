@@ -49,6 +49,7 @@
             <div class="d-flex align-items-center gap-2 ms-auto">
                 @stack('topbar')
                 @include('partials.notifications-bell')
+                @include('partials.theme-toggle')
                 @include('partials.lang-switch')
 
                 <div class="dropdown">

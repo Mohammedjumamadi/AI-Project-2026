@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
 
 class ActivityLog extends Model
@@ -43,6 +44,14 @@ class ActivityLog extends Model
     public function subject(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /** وصف النشاط بلغة الواجهة الحالية؛ الأنشطة غير المعرّفة تعرض وصفها المخزَّن كما هو. */
+    public function label(): string
+    {
+        $key = 'activity.'.str_replace('.', '_', $this->action);
+
+        return Lang::has($key) ? __($key) : (string) $this->description;
     }
 
     /**

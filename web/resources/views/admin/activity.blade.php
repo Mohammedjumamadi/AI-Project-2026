@@ -22,7 +22,7 @@
         <div class="table-responsive"><table class="table table-aimv table-hover align-middle mb-0"><caption class="visually-hidden">{{ __('nav.admin.activity') }}</caption>
             <thead><tr><th scope="col">{{ __('admin.activity.when') }}</th><th scope="col">{{ __('admin.activity.action') }}</th><th scope="col">{{ __('admin.activity.description') }}</th><th scope="col">{{ __('admin.activity.user') }}</th><th scope="col">IP</th></tr></thead>
             <tbody>@forelse ($logs as $log)
-                <tr><td class="small text-nowrap">{{ $log->created_at->translatedFormat('j M Y H:i:s') }}</td><td class="ltr-text small">{{ $log->action }}</td><td class="small">{{ $log->description }}</td>
+                <tr><td class="small text-nowrap">{{ $log->created_at->translatedFormat('j M Y H:i:s') }}</td><td class="ltr-text small">{{ $log->action }}</td><td class="small">{{ $log->label() }}</td>
                     <td class="small ltr-text">{{ $log->user?->email ?? '—' }}</td><td class="small ltr-text">{{ $log->ip_address ?? '—' }}</td></tr>
             @empty
                 <tr><td colspan="5" class="text-center text-muted py-5">{{ __('common.no_data') }}</td></tr>

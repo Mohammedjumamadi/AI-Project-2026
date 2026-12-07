@@ -1,6 +1,6 @@
 {{-- شريط التنقل الموحّد للواجهة العامة (الأنماط: theme.css ← .site) --}}
 @php
-    $aboutRoutes = ['pages.about', 'pages.how', 'pages.supported'];
+    $aboutRoutes = ['pages.about', 'pages.how', 'pages.supported', 'pages.app'];
     $links = [
         ['pages.awareness', 'landing.nav.awareness'],
         ['pages.faq', 'landing.nav.faq'],
@@ -38,6 +38,7 @@
                             <li><a class="dropdown-item" href="{{ route('pages.about') }}">{{ __('landing.nav.about') }}</a></li>
                             <li><a class="dropdown-item" href="{{ route('pages.how') }}">{{ __('landing.nav.how') }}</a></li>
                             <li><a class="dropdown-item" href="{{ route('pages.supported') }}">{{ __('landing.nav.supported') }}</a></li>
+                            <li><a class="dropdown-item" href="{{ route('pages.app') }}">{{ __('features.nav.app') }}</a></li>
                         </ul>
                     </li>
                     @foreach ($links as [$route, $label])
@@ -48,6 +49,7 @@
                 </ul>
 
                 <div class="site-nav-actions">
+                    @include('partials.theme-toggle')
                     @include('partials.lang-switch')
                     @auth
                         <a href="{{ auth()->user()->isAdmin() ? route('admin.dashboard') : route('dashboard') }}" class="btn btn-site btn-sm">{{ __('landing.nav.dashboard') }}</a>

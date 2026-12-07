@@ -116,6 +116,19 @@
     <tr><th style="width:28%">{{ __('verifications.show.model_name') }}</th><td class="ltr">{{ $result->model_name }}</td></tr>
     <tr><th>{{ __('verifications.show.model_version') }}</th><td class="ltr">{{ $result->model_version }}</td></tr>
     @if ($result->modelVersion?->source_url)<tr><th>{{ __('verifications.show.model_source') }}</th><td class="ltr" style="font-size:9pt">{{ $result->modelVersion->source_url }}</td></tr>@endif
+    @php $src = $result->sourceAttribution(); @endphp
+    @if ($src && !empty($src['source']) && $src['source'] !== 'unknown')
+        <tr><th>{{ __('verifications.show.estimated_source') }}</th><td>{{ $src['source'] }}@if (!empty($src['method'])) · {{ $src['method'] }}@endif</td></tr>
+    @endif
+    @php $prov = $result->c2paProvenance(); @endphp
+    @if ($prov && !empty($prov['c2pa_present']))
+        <tr><th>{{ __('verifications.show.c2pa_provenance') }}</th><td>{{ ($prov['claim_generator'] ?? null) ?: __('verifications.show.c2pa_found') }}</td></tr>
+    @elseif ($prov !== null)
+        <tr><th>{{ __('verifications.show.c2pa_provenance') }}</th><td class="muted">{{ __('verifications.show.c2pa_none') }}</td></tr>
+    @endif
+    @if ($result->providerUsed())
+        <tr><th>{{ __('verifications.show.provider_name') }}</th><td class="ltr">{{ $result->providerUsed() }}</td></tr>
+    @endif
     <tr><th>{{ __('verifications.show.processing_time') }}</th><td>{{ __('verifications.show.seconds', ['value' => number_format($result->processing_time ?? 0, 1)]) }}</td></tr>
     @if ($result->thresholds)<tr><th>{{ __('verifications.show.thresholds') }}</th><td>{{ __('verifications.show.thresholds_value', ['fake' => $result->thresholds['fake'], 'real' => $result->thresholds['real']]) }}</td></tr>@endif
 </table>

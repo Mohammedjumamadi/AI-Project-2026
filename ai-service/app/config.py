@@ -40,6 +40,22 @@ class Settings:
     max_video_seconds: int = int(os.environ.get("AI_MAX_VIDEO_SECONDS", "900"))
     #: مسار ملف المعايرة الناتج عن سكربت التقييم (اختياري)
     calibration_path: Path = Path(os.environ.get("AI_CALIBRATION_PATH", str(BASE_DIR / "calibration.json")))
+    #: مفتاح وعنوان Hive API (اختياري - للربط مع Hive Detect)
+    hive_api_key: str = os.environ.get("HIVE_API_KEY", "")
+    hive_api_url: str = os.environ.get("HIVE_API_URL", "https://api.thehive.ai/api/v3/hive/ai-generated-and-deepfake-content-detection")
+    #: موفر المحرك: auto (يستخدم Hive إن توفر المفتاح ويسقط للمحلي)، hive، أو local
+    engine_provider: str = os.environ.get("AI_ENGINE_PROVIDER", "auto")
+    image_providers: tuple[str, ...] = tuple(dict.fromkeys(x.strip().lower() for x in os.environ.get("AI_IMAGE_PROVIDERS", "hive,sightengine,aiornot").split(",") if x.strip()))
+    sightengine_user: str = os.environ.get("SIGHTENGINE_API_USER", "")
+    sightengine_secret: str = os.environ.get("SIGHTENGINE_API_SECRET", "")
+    aiornot_api_key: str = os.environ.get("AIORNOT_API_KEY", "")
+    gemini_api_key: str = os.environ.get("GEMINI_API_KEY", "")
+    gemini_vision_model: str = os.environ.get("GEMINI_VISION_MODEL", "gemini-2.5-flash")
+    #: نموذج FUSED لتحديد مواضع التعديل الموضعي بالذكاء الاصطناعي.
+    fused_enabled: bool = os.environ.get("AI_FUSED_ENABLED", "1") == "1"
+    fused_repo: Path = Path(os.environ.get("AI_FUSED_REPO") or str(BASE_DIR / "fused-runtime" / "source"))
+    fused_checkpoint: str = os.environ.get("AI_FUSED_CHECKPOINT", str(BASE_DIR / "models" / "fused" / "fused_opensdi.pth"))
+    fused_cache_dir: Path | None = Path(os.environ["HF_CACHE_DIR"]) if os.environ.get("HF_CACHE_DIR") else None
 
 
 settings = Settings()

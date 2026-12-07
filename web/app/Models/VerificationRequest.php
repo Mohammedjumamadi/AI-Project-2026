@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\RequestStatus;
+use App\Enums\MediaType;
 use Database\Factories\VerificationRequestFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -112,5 +113,32 @@ class VerificationRequest extends Model
     public function shortReference(): string
     {
         return Str::upper($this->reference_number);
+    }
+
+    public function imageSecondsRemaining(): ?float
+    {
+        if ($this->mediaFile?->media_type !== MediaType::Image) {
+            return null;
+        }
+
+        $queuedAt = $this->started_at ?? $this->created_at;
+
+        return max(0.0, (float) config('aimv.ai.image_deadline', 28) - max(0.0, $queuedAt->diffInSeconds(now(), false)));
+    }
+
+    /** Complete overdue image requests even when their worker is unavailable. */
+    public function expireImageAnalysis(): bool
+    {
+        if ($this->status->isFinal() || $this->imageSecondsRemaining() !== 0.0) {
+            return false;
+        }
+
+        $changed = static::whereKey($this->id)
+            ->whereIn('status', ['pending', 'uploading', 'analyzing'])
+            ->update(['status' => 'failed', 'progress' => 0, 'stage' => null,
+                'error_message' => 'timeout', 'completed_at' => now()]);
+        $this->refresh();
+
+        return $changed > 0;
     }
 }

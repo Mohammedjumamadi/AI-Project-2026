@@ -50,6 +50,19 @@ class AnalysisResponse(BaseModel):
     indicators: list[Indicator] = Field(default_factory=list)
     frames: list[Frame] = Field(default_factory=list)
     technical: dict[str, Any] = Field(default_factory=dict)
+    #: تحديد النموذج أو المصدر المحتمل لتوليد الصورة
+    source_attribution: dict[str, Any] = Field(default_factory=dict)
+    #: بيانات المنشأ الرقمية الموثقة مثل C2PA وEXIF
+    provenance: dict[str, Any] = Field(default_factory=dict)
+    #: حالة كشف التزييف العميق للوجوه
+    deepfake: dict[str, Any] = Field(default_factory=dict)
+    #: حالة اكتشاف التعديل أو المعالجة الموضعية بالذكاء الاصطناعي
+    ai_editing: dict[str, Any] = Field(default_factory=dict)
+    #: مزوّد الكشف المستخدم في التحليل (hive أو local_ensemble)
+    provider_used: str = "local_ensemble"
+    #: حالة كل نموذج صورة ودرجة اختصاصه لعرضها في لوحة التدقيق
+    image_audit: dict[str, Any] = Field(default_factory=dict)
+
 
 
 class ModelStatus(BaseModel):
@@ -69,3 +82,6 @@ class HealthResponse(BaseModel):
     device: str
     ffmpeg: bool
     models: list[ModelStatus]
+    image_provider: str = "local"
+    hive_configured: bool = False
+    image_providers: list[dict[str, Any]] = Field(default_factory=list)

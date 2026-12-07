@@ -126,7 +126,9 @@ def main() -> None:
     parser.add_argument("--base", required=True, help="Hugging Face id of the model to fine-tune")
     parser.add_argument("--fake-labels", required=True, help="comma-separated lowercase label names meaning fake")
     parser.add_argument("--out", required=True)
+    parser.add_argument("--manifest", type=Path, help="audited manifest; defaults to the prepared task manifest")
     parser.add_argument("--epochs", type=int, default=3)
+    parser.add_argument("--patience", type=int, default=2, help="stop after this many epochs without validation AUC improvement (0 disables)")
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--accum", type=int, default=4, help="gradient accumulation steps (effective batch = batch*accum)")
     parser.add_argument("--lr", type=float, default=2e-5)
@@ -166,7 +168,7 @@ def main() -> None:
     ])
     eval_tf = transforms.Compose([transforms.Resize(size), transforms.CenterCrop(size), transforms.ToTensor(), norm])
 
-    with (ROOT / "data" / "prepared" / args.task / "manifest.csv").open(encoding="utf-8") as f:
+    with (args.manifest or ROOT / "data" / "prepared" / args.task / "manifest.csv").open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     train_rows = [r for r in rows if r["split"] == "train"]
     val_rows = [r for r in rows if r["split"] == "val"]
@@ -196,7 +198,11 @@ def main() -> None:
     print(f"baseline (before training) val: {json.dumps(baseline)}")
 
     out = ROOT / args.out
-    best, history = -1.0, []
+    out.mkdir(parents=True, exist_ok=False)
+    model.save_pretrained(out, safe_serialization=True)
+    processor.save_pretrained(out)
+    best, history = baseline["auc"], []
+    stale_epochs = 0
     for epoch in range(1, args.epochs + 1):
         model.train()
         t0, running = time.time(), 0.0
@@ -211,7 +217,7 @@ def main() -> None:
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                 scaler.step(optim); scaler.update(); sched.step()
                 optim.zero_grad(set_to_none=True)
-            if step % 100 == 0:
+            if step == 1 or step % 25 == 0:
                 print(f"  epoch {epoch} step {step}/{len(train_dl)} loss={running / step:.4f} {(time.time() - t0) / step:.2f}s/step", flush=True)
         metrics = evaluate(model, val_dl, fake_idx, device)
         metrics.update(epoch=epoch, train_loss=running / len(train_dl), minutes=round((time.time() - t0) / 60, 1))
@@ -219,16 +225,23 @@ def main() -> None:
         print(f"epoch {epoch} val: {json.dumps(metrics)}", flush=True)
         if metrics["auc"] > best:
             best = metrics["auc"]
+            stale_epochs = 0
             out.mkdir(parents=True, exist_ok=True)
             model.save_pretrained(out, safe_serialization=True)
             processor.save_pretrained(out)
             print(f"  saved best -> {out}")
+        else:
+            stale_epochs += 1
+        if args.patience > 0 and stale_epochs >= args.patience:
+            print(f"early stopping: validation AUC did not improve for {stale_epochs} epochs", flush=True)
+            break
 
     meta = {
         "task": args.task, "base_model": args.base, "fake_label": labels[fake_idx],
         "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "train_samples": len(train_rows), "val_samples": len(val_rows),
         "epochs": args.epochs, "lr": args.lr, "effective_batch": args.batch * args.accum,
+        "completed_epochs": len(history), "early_stopping_patience": args.patience,
         "baseline_val": baseline, "history": history, "best_val_auc": best,
         "data_sources": sorted({r["source"].split(":", 1)[0] for r in rows}),
     }

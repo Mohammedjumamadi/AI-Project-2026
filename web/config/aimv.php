@@ -10,6 +10,10 @@
 
 return [
 
+    // Local copies can share a database but have different upload directories.
+    // Only workers with access to this storage directory may consume its jobs.
+    'analysis_queue' => env('AIMV_ANALYSIS_QUEUE', 'analysis-'.substr(hash('sha256', strtolower(str_replace('\\', '/', storage_path('app/private/media')))), 0, 16)),
+
     'locales' => [
         'ar' => ['name' => 'العربية', 'dir' => 'rtl'],
         'en' => ['name' => 'English', 'dir' => 'ltr'],
@@ -61,9 +65,15 @@ return [
     ],
 
     'ai' => [
+        'image_provider' => env('AI_IMAGE_PROVIDER', 'local'),
         'url' => env('AI_SERVICE_URL', 'http://127.0.0.1:8001'),
         'key' => env('AI_SERVICE_KEY'),
         'timeout' => (int) env('AI_SERVICE_TIMEOUT', 300),
+        // الفحص السريع يعيد النتيجة قبل اكتمال خريطة FUSED التفصيلية.
+        'image_timeout' => (int) env('AI_SERVICE_IMAGE_TIMEOUT', 25),
+        'image_deadline' => (int) env('AI_IMAGE_DEADLINE', 30),
+        // فحص مواضع التعديل يعمل في مهمة منفصلة بعد عرض النتيجة السريعة.
+        'localization_timeout' => (int) env('AI_SERVICE_LOCALIZATION_TIMEOUT', 240),
     ],
 
     // القيم الافتراضية للإعدادات القابلة للتعديل من لوحة المدير

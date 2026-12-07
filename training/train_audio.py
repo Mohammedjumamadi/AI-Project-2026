@@ -108,6 +108,8 @@ def main() -> None:
     parser.add_argument("--base", required=True)
     parser.add_argument("--fake-labels", required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--manifest", type=Path, help="audited manifest; defaults to the prepared audio manifest")
+    parser.add_argument("--balance-sources", action="store_true", help="balance source/class groups, including the smaller English dataset")
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--seconds", type=float, default=4.0)
     parser.add_argument("--batch", type=int, default=8)
@@ -138,7 +140,7 @@ def main() -> None:
     fake_idx, real_idx = fake[0], 1 - fake[0]
     print(f"labels={labels} fake_idx={fake_idx}")
 
-    with (ROOT / "data" / "prepared" / "audio" / "manifest.csv").open(encoding="utf-8") as f:
+    with (args.manifest or ROOT / "data" / "prepared" / "audio" / "manifest.csv").open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     by = {s: [r for r in rows if r["split"] == s] for s in ("train", "val", "test_arad")}
     if args.limit:
@@ -154,6 +156,12 @@ def main() -> None:
             # البيانات غير متوازنة (المزيف أكثر بكثير): نسحب الفئتين بالتساوي حتى لا يتعلم النموذج قول «مزيف» دائمًا
             counts = {0: sum(1 for r in by[split] if r["label"] == "0"), 1: sum(1 for r in by[split] if r["label"] == "1")}
             weights = [1.0 / counts[int(r["label"])] for r in by[split]]
+            if args.balance_sources:
+                from collections import Counter
+                groups = [(r["source"].split(":", 1)[0], r["label"]) for r in by[split]]
+                group_counts = Counter(groups)
+                weights = [1.0 / group_counts[g] for g in groups]
+                print(f"source/class balanced sampling: {dict(group_counts)}", flush=True)
             sampler = torch.utils.data.WeightedRandomSampler(weights, num_samples=args.samples_per_epoch or len(weights), replacement=True)
             print(f"balanced sampling: real={counts[0]} fake={counts[1]}")
         return DataLoader(dataset, batch_size=args.batch if train else args.batch * 2, sampler=sampler,
@@ -179,7 +187,10 @@ def main() -> None:
     print(f"baseline: {json.dumps(baseline)}", flush=True)
 
     out = ROOT / args.out
-    best, history = -1.0, []
+    out.mkdir(parents=True, exist_ok=False)
+    model.save_pretrained(out, safe_serialization=True)
+    extractor.save_pretrained(out)
+    best, history = baseline["val"]["auc"], []
     for epoch in range(1, args.epochs + 1):
         model.train()
         t0, running = time.time(), 0.0
@@ -194,7 +205,7 @@ def main() -> None:
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                 scaler.step(optim); scaler.update(); sched.step()
                 optim.zero_grad(set_to_none=True)
-            if step % 100 == 0:
+            if step == 1 or step % 25 == 0:
                 print(f"  epoch {epoch} step {step}/{len(train_dl)} loss={running / step:.4f} {(time.time() - t0) / step:.2f}s/step", flush=True)
         metrics = {"epoch": epoch, "train_loss": running / len(train_dl), "minutes": round((time.time() - t0) / 60, 1),
                    "val": evaluate(model, val_dl, fake_idx, device)}
@@ -208,6 +219,9 @@ def main() -> None:
             print(f"  saved best -> {out}")
 
     # الاختبار المستقل يُقاس مرة واحدة فقط على أفضل نسخة محفوظة
+    del model, optim
+    if device == "cuda":
+        torch.cuda.empty_cache()
     best_model = AutoModelForAudioClassification.from_pretrained(out).to(device)
     test = evaluate(best_model, test_dl, fake_idx, device)
     print(f"held-out ArAD test (best checkpoint): {json.dumps(test)}")
@@ -217,6 +231,7 @@ def main() -> None:
         "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "train_samples": len(by["train"]), "val_samples": len(by["val"]), "test_arad_samples": len(by["test_arad"]),
         "epochs": args.epochs, "lr": args.lr, "clip_seconds": args.seconds, "effective_batch": args.batch * args.accum,
+        "balance_sources": args.balance_sources,
         "baseline": baseline, "history": history, "best_val_auc": best, "test_arad": test,
         "data_sources": sorted({r["source"].split(":", 1)[0] for r in rows}),
     }

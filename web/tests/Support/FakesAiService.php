@@ -32,7 +32,7 @@ trait FakesAiService
                 ['code' => 'model_deepfake_score', 'category' => 'model', 'severity' => 'high', 'score' => $manipulation],
                 ['code' => 'ela_anomaly', 'category' => 'compression', 'severity' => 'medium', 'score' => 55],
             ],
-            'technical' => ['frames_analyzed' => 1],
+            'technical' => $type === 'image' ? ['image_decision_version' => 8] : ['frames_analyzed' => 1],
         ], $override);
     }
 

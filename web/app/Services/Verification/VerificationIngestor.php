@@ -75,6 +75,7 @@ class VerificationIngestor
                     'status' => 'pending',
                     'progress' => 5,
                     'stage' => 'queued',
+                    'started_at' => now(),
                 ]);
 
                 return [$media, $request];
@@ -107,6 +108,12 @@ class VerificationIngestor
      */
     public function findReusableAnalysis(string $sha256, MediaType $type, int $excludeRequestId): ?VerificationRequest
     {
+        // Every configured comparison service must have a chance to run; an
+        // older single-provider result cannot stand in for a fresh comparison.
+        if ($type === MediaType::Image && config('aimv.ai.image_provider') === 'multi') {
+            return null;
+        }
+
         $activeModelIds = ModelVersion::query()->where('is_active', true)->where('media_type', $type->value)->pluck('id');
 
         if ($activeModelIds->isEmpty()) {
@@ -119,6 +126,10 @@ class VerificationIngestor
             ->where('is_demo', false)
             ->whereHas('mediaFile', fn ($q) => $q->where('sha256', $sha256)->where('media_type', $type->value))
             ->whereHas('result', fn ($q) => $q->whereIn('model_version_id', $activeModelIds))
+            ->when($type === MediaType::Image,
+                fn ($q) => $q->whereHas('result', fn ($q) => $q->where('raw_response->technical->image_decision_version', 8)))
+            ->when($type === MediaType::Image && config('aimv.ai.image_provider') === 'hive',
+                fn ($q) => $q->whereHas('result', fn ($q) => $q->where('model_name', 'Hive Detect AI Engine')->where('model_version', 'v3')))
             ->latest('completed_at')
             ->first();
     }

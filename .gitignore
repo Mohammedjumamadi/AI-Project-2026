@@ -62,6 +62,7 @@ Homestead.yaml
 # Training & AI Datasets / Checkpoints (>100MB exceeds GitHub limits)
 training/data/
 training/models/
+training/runs/
 evaluation/data/
 *.safetensors
 *.bin

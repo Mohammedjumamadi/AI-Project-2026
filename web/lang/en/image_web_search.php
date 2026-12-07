@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'exact_found' => 'The automatic Wikimedia search found a file with the same fingerprint.',
+    'exact_empty' => 'The automatic Wikimedia search found no exact file match. The image may be published elsewhere or encoded differently.',
+    'file_missing' => 'The image file is unavailable for automatic search.',
+    'title' => 'Check the image against online sources',
+    'help' => 'Look for pages that published the image or a version of it. Matches help trace the source and context. The analysis suspicion score is independent.',
+    'submit' => 'Search for this image online',
+    'consent' => 'Selecting this button sends a copy of the image to Google Cloud Vision to look for matches.',
+    'manual' => 'Open Google Lens for a manual search',
+    'tineye' => 'Open TinEye to reverse-search the image file',
+    'archive_label' => 'Person, place, or event name',
+    'archive_submit' => 'Search Wikimedia',
+    'archive_help' => 'Wikimedia searches your keywords. Compare the images manually. This search does not send your image file.',
+    'archive_found' => 'Wikimedia archive results for your keywords. Open the sources and compare the images.',
+    'archive_empty' => 'The Wikimedia archive returned no results for these keywords.',
+    'unconfigured' => 'Integrated search requires a Google Cloud Vision API key.',
+    'unsupported' => 'Search requires an available image no larger than 7 MB.',
+    'unavailable' => 'The search service is currently unavailable. Try again later.',
+    'no_matches' => 'No matching pages were returned. Image authenticity remains unresolved.',
+    'found' => 'Pages found by the search service. Check each source for its publication date and context.',
+    'full' => 'Full match reported by the search service',
+    'related' => 'Page with a partial or related match',
+];

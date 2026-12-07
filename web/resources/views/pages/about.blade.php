@@ -17,7 +17,7 @@
     position: absolute;
     inset: 0;
     background: radial-gradient(circle at 70% 50%, rgba(6, 182, 212, 0.12) 0%, transparent 60%),
-                radial-gradient(circle at 10% 90%, rgba(14, 116, 144, 0.08) 0%, transparent 50%);
+                radial-gradient(circle at 10% 88%, rgba(14, 116, 144, 0.08) 0%, transparent 50%);
     pointer-events: none;
 }
 .page-hero-band .container { position: relative; z-index: 1; }

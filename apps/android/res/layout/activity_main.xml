@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <WebView
+            android:id="@+id/web"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="invisible" />
+
+        <ProgressBar
+            android:id="@+id/progress"
+            style="@android:style/Widget.Material.ProgressBar.Horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:max="100"
+            android:visibility="gone" />
+
+        <!-- شاشة البدء: تبقى ظاهرة إلى أن تُرسم أول صفحة، فلا يرى المستخدم شاشة بيضاء -->
+        <LinearLayout
+            android:id="@+id/splash"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/surface"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:layout_width="112dp"
+                android:layout_height="112dp"
+                android:contentDescription="@string/app_name"
+                android:src="@drawable/splash_logo" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="@string/app_name"
+                android:textColor="@color/text"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <ProgressBar
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginTop="22dp"
+                android:indeterminateTint="@color/accent" />
+        </LinearLayout>
+
+        <!-- تظهر عند تعذّر الوصول إلى الخادم بدل صفحة الخطأ الافتراضية -->
+        <LinearLayout
+            android:id="@+id/error"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/background"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="32dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="84dp"
+                android:layout_height="84dp"
+                android:contentDescription="@string/app_name"
+                android:src="@drawable/splash_logo" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/error_title"
+                android:textColor="@color/text"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/error_address"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textColor="@color/muted"
+                android:textDirection="ltr"
+                android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:text="@string/error_text"
+                android:textColor="@color/muted"
+                android:textSize="15sp" />
+
+            <Button
+                android:id="@+id/retry"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="28dp"
+                android:backgroundTint="@color/accent"
+                android:text="@string/error_retry"
+                android:textAllCaps="false"
+                android:textColor="#ffffff"
+                android:textSize="16sp" />
+
+            <Button
+                android:id="@+id/change"
+                style="@android:style/Widget.Material.Button.Borderless"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="6dp"
+                android:text="@string/error_change"
+                android:textAllCaps="false"
+                android:textColor="@color/accent"
+                android:textSize="15sp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <View
+        android:id="@+id/nav_line"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/line" />
+
+    <!-- شريط التنقل السفلي: الوجهات الأربع الرئيسية في متناول الإبهام -->
+    <LinearLayout
+        android:id="@+id/nav"
+        android:layout_width="match_parent"
+        android:layout_height="58dp"
+        android:background="@color/surface"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <LinearLayout android:id="@+id/nav_home" style="@style/NavItem">
+            <ImageView style="@style/NavIcon" android:src="@drawable/ic_home" android:contentDescription="@null" />
+            <TextView style="@style/NavLabel" android:text="@string/nav_home" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/nav_check" style="@style/NavItem">
+            <ImageView style="@style/NavIcon" android:src="@drawable/ic_check" android:contentDescription="@null" />
+            <TextView style="@style/NavLabel" android:text="@string/nav_check" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/nav_history" style="@style/NavItem">
+            <ImageView style="@style/NavIcon" android:src="@drawable/ic_history" android:contentDescription="@null" />
+            <TextView style="@style/NavLabel" android:text="@string/nav_history" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/nav_more" style="@style/NavItem">
+            <ImageView style="@style/NavIcon" android:src="@drawable/ic_more" android:contentDescription="@null" />
+            <TextView style="@style/NavLabel" android:text="@string/nav_more" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,67 @@
+{
+  "task": "audio",
+  "base_model": "mo-thecreator/Deepfake-audio-detection",
+  "fake_label": "fake",
+  "trained_at": "2026-09-26T19:31:21+00:00",
+  "train_samples": 13115,
+  "val_samples": 1457,
+  "test_arad_samples": 3570,
+  "epochs": 2,
+  "lr": 3e-05,
+  "clip_seconds": 4.0,
+  "effective_batch": 32,
+  "baseline": {
+    "val": {
+      "auc": 0.5220695007761254,
+      "accuracy": 0.6115305422100206,
+      "fpr": 0.7037037037037037,
+      "fnr": 0.3414826498422713,
+      "n": 1457
+    },
+    "test_arad": {
+      "auc": 0.5271410341558518,
+      "accuracy": 0.6148459383753502,
+      "fpr": 0.7293388429752066,
+      "fnr": 0.3311730395333765,
+      "n": 3570
+    }
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.158675734659036,
+      "minutes": 71.5,
+      "val": {
+        "auc": 0.8089688381486488,
+        "accuracy": 0.7618393960192176,
+        "fpr": 0.2698412698412698,
+        "fnr": 0.2334384858044164,
+        "n": 1457
+      }
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.49842235195636747,
+      "minutes": 229.0,
+      "val": {
+        "auc": 0.8978769215362277,
+        "accuracy": 0.820178448867536,
+        "fpr": 0.14814814814814814,
+        "fnr": 0.18454258675078863,
+        "n": 1457
+      }
+    }
+  ],
+  "best_val_auc": 0.8978769215362277,
+  "test_arad": {
+    "auc": 0.8679828390545412,
+    "accuracy": 0.811484593837535,
+    "fpr": 0.2128099173553719,
+    "fnr": 0.1847051198963059,
+    "n": 3570
+  },
+  "data_sources": [
+    "DeepFake-Audio-Rangers/Arabic_Audio_Deepfake",
+    "garystafford/deepfake-audio-detection"
+  ]
+}

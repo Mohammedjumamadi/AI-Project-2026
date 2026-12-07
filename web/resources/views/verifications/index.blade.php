@@ -8,9 +8,14 @@
             <h1 class="dash-welcome">{{ __('verifications.index.title') }}</h1>
             <p class="text-muted mb-0 small">{{ __('dashboard.recent') }}</p>
         </div>
-        <a href="{{ route('verifications.create') }}" class="btn btn-accent dash-new-btn">
-            <i class="bi bi-cloud-arrow-up-fill" aria-hidden="true"></i> {{ __('dashboard.new_verification') }}
-        </a>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ route('verifications.compare') }}" class="btn btn-outline-primary">
+                <i class="bi bi-layout-split me-1" aria-hidden="true"></i> {{ __('features.nav.compare') }}
+            </a>
+            <a href="{{ route('verifications.create') }}" class="btn btn-accent dash-new-btn">
+                <i class="bi bi-cloud-arrow-up-fill" aria-hidden="true"></i> {{ __('dashboard.new_verification') }}
+            </a>
+        </div>
     </div>
 
     {{-- Filter Toolbar --}}

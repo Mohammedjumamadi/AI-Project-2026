@@ -136,15 +136,15 @@
         <div class="contact-info-strip">
             <div class="contact-info-item">
                 <i class="bi bi-clock-fill" aria-hidden="true"></i>
-                <span class="small">استجابة خلال 24 ساعة</span>
+                <span class="small">{{ __('pages.contact.info_response') }}</span>
             </div>
             <div class="contact-info-item">
                 <i class="bi bi-shield-check-fill" aria-hidden="true"></i>
-                <span class="small">بيانات آمنة ومشفرة</span>
+                <span class="small">{{ __('pages.contact.info_secure') }}</span>
             </div>
             <div class="contact-info-item">
                 <i class="bi bi-chat-heart-fill" aria-hidden="true"></i>
-                <span class="small">دعم متخصص</span>
+                <span class="small">{{ __('pages.contact.info_support') }}</span>
             </div>
         </div>
 
@@ -175,7 +175,7 @@
                     name="message"
                     rows="6"
                     required
-                    placeholder="اكتب رسالتك هنا..."
+                    placeholder="{{ __('pages.contact.placeholder') }}"
                     @class(['form-control contact-textarea', 'is-invalid' => $errors->has('message')])
                 >{{ old('message') }}</textarea>
                 @error('message')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -200,7 +200,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (form && btn) {
         form.addEventListener('submit', function () {
             btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> جاري الإرسال...';
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> ' + @js(__('pages.contact.sending'));
         });
     }
 });
